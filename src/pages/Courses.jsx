@@ -1924,7 +1924,7 @@ export default function Courses() {
                                              setImage={setImage}
                                              initialImage={typeof editItem?.image === "string" ? editItem.image : null}
                                         />
-                                        <p className="text-[11px] text-gray-400 mt-1">Suggested size: 800 x 450 px (ideal for standard wide card layout on desktop and mobile).</p>
+                                        <p className="text-[11px] text-gray-400 mt-1">Suggested size: 1200 x 600 px (ideal for standard wide card layout on desktop and mobile).</p>
                                         <div className="mt-2">
                                              <label className={labelClass}>Image Alt Text</label>
                                              <input
