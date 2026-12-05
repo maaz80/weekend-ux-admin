@@ -1,92 +1,175 @@
-import { useEffect, useMemo, useState } from "react";
-import { HiOutlineSave, HiOutlineUpload, HiOutlinePhotograph } from "react-icons/hi";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+     HiOutlineCloudUpload,
+     HiOutlineDesktopComputer,
+     HiOutlineDeviceMobile,
+     HiOutlineRefresh,
+     HiOutlineSave,
+     HiOutlineTrash,
+} from "react-icons/hi";
 import Breadcrumb from "../components/BreadCrumb";
 import { getAdminToken } from "../utils/auth";
 
 const API_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
 
-function ImageUploadCard({ title, label, description, file, currentUrl, onFileChange, onClear }) {
-     const labelClass = "block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5";
+/**
+ * Compact upload slot that renders the live preview inside the dropzone itself
+ * and reveals Replace / Delete actions on hover.
+ */
+function ImageUploadSlot({
+     label,
+     recommendedSize,
+     hint,
+     variant = "desktop",
+     file,
+     currentUrl,
+     onFileChange,
+     onDelete,
+}) {
+     const inputRef = useRef(null);
+     const [isDragActive, setIsDragActive] = useState(false);
+
      const objectUrl = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
      useEffect(() => {
           return () => {
                if (objectUrl) URL.revokeObjectURL(objectUrl);
           };
      }, [objectUrl]);
+
      const previewUrl = objectUrl || currentUrl;
+     const DeviceIcon = variant === "mobile" ? HiOutlineDeviceMobile : HiOutlineDesktopComputer;
+
+     const handleSelectedFile = (selected) => {
+          if (!selected) return;
+          if (!selected.type.startsWith("image/")) return;
+          onFileChange(selected);
+     };
+
+     const handleDrag = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.type === "dragenter" || e.type === "dragover") {
+               setIsDragActive(true);
+          } else if (e.type === "dragleave") {
+               setIsDragActive(false);
+          }
+     };
+
+     const handleDrop = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsDragActive(false);
+          const dropped = e.dataTransfer?.files?.[0];
+          if (dropped) handleSelectedFile(dropped);
+     };
+
+     const triggerBrowse = (e) => {
+          e?.stopPropagation();
+          inputRef.current?.click();
+     };
+
+     const handleDelete = (e) => {
+          e.stopPropagation();
+          if (inputRef.current) inputRef.current.value = "";
+          onDelete();
+     };
 
      return (
-          <div className="bg-white rounded-2xl p-6 shadow-md shadow-gray-200/50 space-y-5">
-               <h2 className="text-base font-bold text-gray-900 border-b border-gray-100 pb-3">{title}</h2>
-
-               <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                         <label className={labelClass}>{label}</label>
-                         <span className="text-[10px] font-bold text-orange-500 uppercase tracking-wider">
-                              Recommended: 800 x 1000 px (Portrait / Full Height)
-                         </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-                         {/* Left Side: Upload zone */}
-                         <div className="space-y-4">
-                              <div className="border border-dashed border-gray-300 hover:border-orange-500 rounded-2xl px-6 py-10 bg-gray-50/50 hover:bg-orange-50/5 transition flex flex-col items-center justify-center gap-3 cursor-pointer text-center relative group min-h-60">
-                                   <input
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={(e) => onFileChange(e.target.files[0] || null)}
-                                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
-                                   />
-                                   <div className="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center text-orange-500 group-hover:scale-110 transition duration-300">
-                                        <HiOutlineUpload className="w-6 h-6" />
-                                   </div>
-                                   <div className="space-y-1">
-                                        <p className="text-sm font-bold text-gray-700 font-sans">
-                                             {file ? file.name : "Drag & drop or browse"}
-                                        </p>
-                                        <p className="text-xs text-gray-400 leading-normal font-sans px-4">
-                                             Supports PNG, JPG, JPEG, and WEBP. Fills the left panel on desktop and top banner on mobile.
-                                        </p>
-                                   </div>
-                              </div>
-
-                              {file && (
-                                   <div className="flex items-center justify-between bg-orange-50/50 border border-orange-100 px-4 py-2.5 rounded-xl">
-                                        <span className="text-xs text-orange-700 font-semibold truncate max-w-[200px]">{file.name}</span>
-                                        <button
-                                             type="button"
-                                             onClick={onClear}
-                                             className="text-xs text-red-600 hover:text-red-750 font-bold cursor-pointer"
-                                        >
-                                             Clear Choice
-                                        </button>
-                                   </div>
-                              )}
-                         </div>
-
-                         {/* Right Side: Preview */}
-                         <div className="space-y-3">
-                              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Live Preview</span>
-                              <div className="h-72 w-full md:w-56 rounded-2xl bg-gray-950 border border-gray-200 flex items-center justify-center overflow-hidden shadow-inner relative group mx-auto md:mx-0">
-                                   {previewUrl ? (
-                                        <img
-                                             src={previewUrl}
-                                             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                             alt={`${title} preview`}
-                                        />
-                                   ) : (
-                                        <div className="flex flex-col items-center gap-2 text-gray-400 p-4 text-center">
-                                             <HiOutlinePhotograph className="w-8 h-8" />
-                                             <span className="text-xs font-medium font-sans">Using default image</span>
-                                        </div>
-                                   )}
-                              </div>
-                              <p className="text-[10px] text-gray-400 leading-relaxed font-sans max-w-xs text-center md:text-left">
-                                   {description}
-                              </p>
-                         </div>
-                    </div>
+          <div className="space-y-2">
+               <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-700">
+                         <DeviceIcon className="w-4 h-4 text-orange-500 shrink-0" />
+                         {label}
+                    </span>
+                    <span className="text-[10px] font-semibold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+                         {recommendedSize}
+                    </span>
                </div>
+
+               <input
+                    ref={inputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleSelectedFile(e.target.files?.[0] || null)}
+               />
+
+               <div
+                    onDragEnter={handleDrag}
+                    onDragOver={handleDrag}
+                    onDragLeave={handleDrag}
+                    onDrop={handleDrop}
+                    onClick={!previewUrl ? triggerBrowse : undefined}
+                    className={`relative h-56 w-full rounded-xl overflow-hidden transition-all duration-200 group ${
+                         previewUrl
+                              ? `border border-gray-200 bg-gray-950 shadow-sm ${
+                                     isDragActive ? "ring-2 ring-orange-500" : ""
+                                }`
+                              : `border-2 border-dashed cursor-pointer flex flex-col items-center justify-center text-center p-4 ${
+                                     isDragActive
+                                          ? "border-orange-500 bg-orange-50/40"
+                                          : "border-gray-200 bg-gray-50/60 hover:border-orange-400 hover:bg-orange-50/15"
+                                }`
+                    }`}
+               >
+                    {previewUrl ? (
+                         <>
+                              <img
+                                   src={previewUrl}
+                                   alt={`${label} preview`}
+                                   className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                              />
+
+                              {/* Status badge */}
+                              <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/65 text-white backdrop-blur-sm border border-white/10 pointer-events-none">
+                                   {file ? "Ready to save" : "Active"}
+                              </div>
+
+                              {/* Hover overlay with Replace & Delete */}
+                              <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2.5 p-3">
+                                   <button
+                                        type="button"
+                                        onClick={triggerBrowse}
+                                        className="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-gray-900 font-semibold px-3.5 py-2 rounded-lg shadow-md text-xs transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                                   >
+                                        <HiOutlineRefresh className="w-3.5 h-3.5 text-orange-600" />
+                                        <span>Replace</span>
+                                   </button>
+                                   <button
+                                        type="button"
+                                        onClick={handleDelete}
+                                        className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold px-3.5 py-2 rounded-lg shadow-md text-xs transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                                   >
+                                        <HiOutlineTrash className="w-3.5 h-3.5" />
+                                        <span>Delete</span>
+                                   </button>
+                              </div>
+                         </>
+                    ) : (
+                         <div className="flex flex-col items-center gap-2.5 select-none">
+                              <div
+                                   className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-colors ${
+                                        isDragActive
+                                             ? "bg-orange-500 border-orange-500 text-white"
+                                             : "bg-white border-gray-200 text-gray-400 group-hover:text-orange-500 group-hover:border-orange-200"
+                                   }`}
+                              >
+                                   <HiOutlineCloudUpload className="w-5 h-5" />
+                              </div>
+                              <div className="space-y-0.5">
+                                   <p className="text-xs font-semibold text-gray-700">
+                                        Drop image or{" "}
+                                        <span className="text-orange-600 underline">browse</span>
+                                   </p>
+                                   <p className="text-[11px] text-gray-400">
+                                        PNG, JPG, JPEG, WEBP
+                                   </p>
+                              </div>
+                         </div>
+                    )}
+               </div>
+
+               <p className="text-[11px] text-gray-400 leading-snug">{hint}</p>
           </div>
      );
 }
@@ -94,10 +177,17 @@ function ImageUploadCard({ title, label, description, file, currentUrl, onFileCh
 export default function LoginSettings() {
      const [loading, setLoading] = useState(true);
      const [saving, setSaving] = useState(false);
-     const [currentLoginImageUrl, setCurrentLoginImageUrl] = useState("");
-     const [currentSignupImageUrl, setCurrentSignupImageUrl] = useState("");
-     const [loginImageFile, setLoginImageFile] = useState(null);
-     const [signupImageFile, setSignupImageFile] = useState(null);
+
+     const [currentLoginDesktopUrl, setCurrentLoginDesktopUrl] = useState("");
+     const [currentLoginMobileUrl, setCurrentLoginMobileUrl] = useState("");
+     const [currentSignupDesktopUrl, setCurrentSignupDesktopUrl] = useState("");
+     const [currentSignupMobileUrl, setCurrentSignupMobileUrl] = useState("");
+
+     const [loginDesktopFile, setLoginDesktopFile] = useState(null);
+     const [loginMobileFile, setLoginMobileFile] = useState(null);
+     const [signupDesktopFile, setSignupDesktopFile] = useState(null);
+     const [signupMobileFile, setSignupMobileFile] = useState(null);
+
      const [toast, setToast] = useState({ show: false, message: "" });
 
      const displayToast = (message) => {
@@ -105,22 +195,12 @@ export default function LoginSettings() {
           setTimeout(() => setToast({ show: false, message: "" }), 3000);
      };
 
-     const fetchLoginSettings = async (showSpinner = true) => {
-          try {
-               if (showSpinner) setLoading(true);
-               const res = await fetch(`${API_URL}/navbar`);
-               if (res.ok) {
-                    const data = await res.json();
-                    if (data) {
-                         setCurrentLoginImageUrl(data.authDecorativeImage || "");
-                         setCurrentSignupImageUrl(data.authSignupDecorativeImage || "");
-                    }
-               }
-          } catch (err) {
-               console.error("Error fetching login settings:", err);
-          } finally {
-               setLoading(false);
-          }
+     const applyNavbarImages = (data) => {
+          if (!data) return;
+          setCurrentLoginDesktopUrl(data.authDecorativeImage || "");
+          setCurrentLoginMobileUrl(data.authMobileDecorativeImage || "");
+          setCurrentSignupDesktopUrl(data.authSignupDecorativeImage || "");
+          setCurrentSignupMobileUrl(data.authSignupMobileDecorativeImage || "");
      };
 
      useEffect(() => {
@@ -130,10 +210,7 @@ export default function LoginSettings() {
                     const res = await fetch(`${API_URL}/navbar`);
                     if (res.ok && active) {
                          const data = await res.json();
-                         if (data) {
-                              setCurrentLoginImageUrl(data.authDecorativeImage || "");
-                              setCurrentSignupImageUrl(data.authSignupDecorativeImage || "");
-                         }
+                         applyNavbarImages(data);
                     }
                } catch (err) {
                     console.error("Error fetching login settings:", err);
@@ -149,31 +226,32 @@ export default function LoginSettings() {
 
      const handleSave = async (e) => {
           if (e) e.preventDefault();
-          if (!loginImageFile && !currentLoginImageUrl && !signupImageFile && !currentSignupImageUrl) {
-               displayToast("Please choose an image to upload first.");
-               return;
-          }
 
           try {
                setSaving(true);
                const formData = new FormData();
 
-               formData.append("authDecorativeImage", loginImageFile || currentLoginImageUrl || "");
-               formData.append("authSignupDecorativeImage", signupImageFile || currentSignupImageUrl || "");
+               formData.append("authDecorativeImage", loginDesktopFile || currentLoginDesktopUrl || "");
+               formData.append("authMobileDecorativeImage", loginMobileFile || currentLoginMobileUrl || "");
+               formData.append("authSignupDecorativeImage", signupDesktopFile || currentSignupDesktopUrl || "");
+               formData.append("authSignupMobileDecorativeImage", signupMobileFile || currentSignupMobileUrl || "");
 
                const res = await fetch(`${API_URL}/navbar`, {
                     method: "PUT",
                     headers: {
-                         "Authorization": `Bearer ${getAdminToken()}`
+                         Authorization: `Bearer ${getAdminToken()}`,
                     },
-                    body: formData
+                    body: formData,
                });
 
                if (res.ok) {
+                    const updated = await res.json().catch(() => null);
+                    if (updated) applyNavbarImages(updated);
+                    setLoginDesktopFile(null);
+                    setLoginMobileFile(null);
+                    setSignupDesktopFile(null);
+                    setSignupMobileFile(null);
                     displayToast("Login & Signup Modal Images Saved Successfully!");
-                    setLoginImageFile(null);
-                    setSignupImageFile(null);
-                    fetchLoginSettings();
                } else {
                     const data = await res.json().catch(() => ({}));
                     displayToast(data.error || "Failed to save login settings.");
@@ -186,40 +264,92 @@ export default function LoginSettings() {
           }
      };
 
-     const imageConfigs = [
+     const sections = [
           {
                key: "login",
-               title: "Login Modal Illustration",
-               label: "Login Left/Top Panel Image",
-               description: "Displayed on the left panel on desktop and top banner on mobile when the user is on the Login view.",
-               file: loginImageFile,
-               currentUrl: currentLoginImageUrl,
-               onFileChange: setLoginImageFile,
-               onClear: () => setLoginImageFile(null),
+               title: "Login Modal",
+               subtitle: "Displayed when the user is on the Sign In view.",
+               slots: [
+                    {
+                         key: "login-desktop",
+                         label: "Desktop View",
+                         variant: "desktop",
+                         recommendedSize: "800 × 1000 px",
+                         hint: "Left portrait panel on desktop. Uses default if empty.",
+                         file: loginDesktopFile,
+                         currentUrl: currentLoginDesktopUrl,
+                         onFileChange: setLoginDesktopFile,
+                         onDelete: () => {
+                              setLoginDesktopFile(null);
+                              setCurrentLoginDesktopUrl("");
+                         },
+                    },
+                    {
+                         key: "login-mobile",
+                         label: "Mobile View",
+                         variant: "mobile",
+                         recommendedSize: "800 × 400 px",
+                         hint: "Top banner on mobile. Falls back to Desktop image if empty.",
+                         file: loginMobileFile,
+                         currentUrl: currentLoginMobileUrl,
+                         onFileChange: setLoginMobileFile,
+                         onDelete: () => {
+                              setLoginMobileFile(null);
+                              setCurrentLoginMobileUrl("");
+                         },
+                    },
+               ],
           },
           {
                key: "signup",
-               title: "Signup Modal Illustration",
-               label: "Signup Left/Top Panel Image",
-               description: "Displayed on the left panel on desktop and top banner on mobile when the user is on the Sign Up view.",
-               file: signupImageFile,
-               currentUrl: currentSignupImageUrl,
-               onFileChange: setSignupImageFile,
-               onClear: () => setSignupImageFile(null),
+               title: "Signup Modal",
+               subtitle: "Displayed when the user is on the Create Account view.",
+               slots: [
+                    {
+                         key: "signup-desktop",
+                         label: "Desktop View",
+                         variant: "desktop",
+                         recommendedSize: "800 × 1000 px",
+                         hint: "Left portrait panel on desktop. Falls back to Login image if empty.",
+                         file: signupDesktopFile,
+                         currentUrl: currentSignupDesktopUrl,
+                         onFileChange: setSignupDesktopFile,
+                         onDelete: () => {
+                              setSignupDesktopFile(null);
+                              setCurrentSignupDesktopUrl("");
+                         },
+                    },
+                    {
+                         key: "signup-mobile",
+                         label: "Mobile View",
+                         variant: "mobile",
+                         recommendedSize: "800 × 400 px",
+                         hint: "Top banner on mobile. Falls back to Desktop/Login image if empty.",
+                         file: signupMobileFile,
+                         currentUrl: currentSignupMobileUrl,
+                         onFileChange: setSignupMobileFile,
+                         onDelete: () => {
+                              setSignupMobileFile(null);
+                              setCurrentSignupMobileUrl("");
+                         },
+                    },
+               ],
           },
      ];
 
      return (
-          <div className="bg-gray-50/50 min-h-screen pb-12 font-sans">
+          <div className="bg-gray-50/50 min-h-screen pb-10 font-sans">
                <Breadcrumb />
 
-               <div className="max-w-4xl mx-auto px-6 lg:px-8">
+               <div className="max-w-6xl mx-auto px-6 lg:px-8">
                     {/* Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 mb-8">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                          <div>
-                              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">User Login & Signup Modal Settings</h1>
-                              <p className="text-sm text-gray-500 mt-1">
-                                   Customize the full-bleed illustration images shown on the login and signup modals.
+                              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+                                   User Login &amp; Signup Modal Images
+                              </h1>
+                              <p className="text-sm text-gray-500 mt-0.5">
+                                   Configure desktop and mobile illustrations for the Login and Sign Up modals. Hover any image to replace or delete it.
                               </p>
                          </div>
 
@@ -239,24 +369,49 @@ export default function LoginSettings() {
                               <span className="text-sm font-medium">Loading Settings...</span>
                          </div>
                     ) : (
-                         <div className="space-y-6">
-                              {imageConfigs.map((cfg) => (
-                                   <ImageUploadCard
-                                        key={cfg.key}
-                                        title={cfg.title}
-                                        label={cfg.label}
-                                        description={cfg.description}
-                                        file={cfg.file}
-                                        currentUrl={cfg.currentUrl}
-                                        onFileChange={cfg.onFileChange}
-                                        onClear={cfg.onClear}
-                                   />
+                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                              {sections.map((section) => (
+                                   <div
+                                        key={section.key}
+                                        className="bg-white rounded-2xl p-5 shadow-md shadow-gray-200/50 border border-gray-100 space-y-4"
+                                   >
+                                        <div className="border-b border-gray-100 pb-3">
+                                             <h2 className="text-base font-bold text-gray-900">
+                                                  {section.title}
+                                             </h2>
+                                             <p className="text-xs text-gray-500 mt-0.5">
+                                                  {section.subtitle}
+                                             </p>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                             {section.slots.map((slot) => (
+                                                  <ImageUploadSlot
+                                                       key={slot.key}
+                                                       label={slot.label}
+                                                       variant={slot.variant}
+                                                       recommendedSize={slot.recommendedSize}
+                                                       hint={slot.hint}
+                                                       file={slot.file}
+                                                       currentUrl={slot.currentUrl}
+                                                       onFileChange={slot.onFileChange}
+                                                       onDelete={slot.onDelete}
+                                                  />
+                                             ))}
+                                        </div>
+                                   </div>
                               ))}
                          </div>
                     )}
 
                     {/* Toast Notification */}
-                    <div className={`fixed bottom-6 right-6 flex items-center gap-2.5 bg-gray-900 border border-gray-800 text-white px-5 py-3.5 rounded-xl shadow-2xl transform transition-all duration-300 z-50 ${toast.show ? "translate-y-0 opacity-100" : "translate-y-10 opacity-0 pointer-events-none"}`}>
+                    <div
+                         className={`fixed bottom-6 right-6 flex items-center gap-2.5 bg-gray-900 border border-gray-800 text-white px-5 py-3.5 rounded-xl shadow-2xl transform transition-all duration-300 z-50 ${
+                              toast.show
+                                   ? "translate-y-0 opacity-100"
+                                   : "translate-y-10 opacity-0 pointer-events-none"
+                         }`}
+                    >
                          <span className="w-1.5 h-1.5 rounded-full bg-orange-500"></span>
                          <span className="font-semibold text-xs">{toast.message}</span>
                     </div>
