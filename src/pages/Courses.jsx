@@ -4,7 +4,7 @@ import Breadcrumb from "../components/BreadCrumb.jsx";
 import ImageUploader from "../components/ImageUploader.jsx";
 import Editor from "../components/Editor.jsx";
 import { useToast } from "../context/ToastContext";
-import { HiOutlinePlus, HiOutlineTrash, HiOutlineMail } from "react-icons/hi";
+import { HiOutlinePlus, HiOutlineTrash, HiOutlineMail, HiOutlineEye, HiOutlineEyeOff } from "react-icons/hi";
 import EmailTagInput from "../components/EmailTagInput.jsx";
 
 const API_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
@@ -32,6 +32,7 @@ export default function Courses() {
      const [editIndex, setEditIndex] = useState(null); // stores index in 'courses' array
      const [editItem, setEditItem] = useState(null);
       const [uploading, setUploading] = useState(false);
+      const [togglingIndex, setTogglingIndex] = useState(null);
  
       // Course Form States
       const [title, setTitle] = useState("");
@@ -401,7 +402,11 @@ export default function Courses() {
  
       const fetchCourses = async () => {
            try {
-                const res = await fetch(`${API_URL}/courses`);
+                const res = await fetch(`${API_URL}/admin/courses`, {
+                     headers: {
+                          "Authorization": `Bearer ${getAdminToken()}`
+                     }
+                });
                 if (res.ok) {
                      const data = await res.json();
                      setCourses(data.course || []);
@@ -888,6 +893,7 @@ export default function Courses() {
             try {
                  const updatedCourse = {
                       ...(editItem?._id ? { _id: editItem._id } : {}),
+                      enabled: editItem ? editItem.enabled !== false : true,
                       title,
                       alt: alt || title,
                       startdate: startDate,
@@ -1143,6 +1149,45 @@ export default function Courses() {
            }
       };
 
+     const toggleCourseEnabled = async (course, index) => {
+          const nextEnabled = course.enabled === false;
+          setTogglingIndex(index);
+          try {
+               const res = await fetch(`${API_URL}/admin/courses/toggle`, {
+                    method: "PATCH",
+                    headers: {
+                         "Content-Type": "application/json",
+                         "Authorization": `Bearer ${getAdminToken()}`
+                    },
+                    body: JSON.stringify({
+                         courseId: course._id,
+                         slug: course.slug,
+                         index,
+                         enabled: nextEnabled
+                    })
+               });
+               const data = await res.json();
+               if (res.ok && data.success) {
+                    setCourses((prev) =>
+                         prev.map((c, idx) => (idx === index ? { ...c, enabled: nextEnabled } : c))
+                    );
+                    showToast(
+                         nextEnabled
+                              ? `"${course.title}" enabled for users.`
+                              : `"${course.title}" disabled and hidden from users.`,
+                         "success"
+                    );
+               } else {
+                    showToast(data.error || "Failed to update course status.", "error");
+               }
+          } catch (err) {
+               console.error("Error toggling course status:", err);
+               showToast("Server error occurred.", "error");
+          } finally {
+               setTogglingIndex(null);
+          }
+     };
+
      const deleteCourse = async (index) => {
           if (!window.confirm(`Are you sure you want to delete "${courses[index].title}"?`)) return;
           try {
@@ -1242,12 +1287,14 @@ export default function Courses() {
                               </div>
                          ) : (
                               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
-                                   {courses.map((course, index) => (
-                                        <div key={course._id || index} className="bg-white rounded-2xl overflow-hidden border border-gray-200/80 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
+                                   {courses.map((course, index) => {
+                                        const isEnabled = course.enabled !== false;
+                                        return (
+                                        <div key={course._id || index} className={`rounded-2xl overflow-hidden border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group ${isEnabled ? "bg-white border-gray-200/80" : "bg-gray-50/80 border-gray-300"}`}>
                                              <div className="relative overflow-hidden aspect-16/10">
                                                   <img
                                                        src={course.image || "/images/hero-bg.webp"}
-                                                       className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-350"
+                                                       className={`w-full h-full object-cover group-hover:scale-103 transition-transform duration-350 ${!isEnabled ? "opacity-60 grayscale-[35%]" : ""}`}
                                                        alt={course.title}
                                                   />
                                                   {course.category && (
@@ -1255,6 +1302,9 @@ export default function Courses() {
                                                             {course.category}
                                                        </span>
                                                   )}
+                                                  <span className={`absolute top-3 right-3 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm backdrop-blur-sm ${isEnabled ? "bg-emerald-500/95 text-white" : "bg-gray-800/90 text-gray-100"}`}>
+                                                       {isEnabled ? "Enabled" : "Disabled"}
+                                                  </span>
                                              </div>
 
                                              <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
@@ -1289,30 +1339,41 @@ export default function Courses() {
                                                        </div>
                                                   )}
 
-                                                  <div className="flex gap-2 pt-2">
+                                                  <div className="grid grid-cols-2 gap-2 pt-2">
                                                        <button
                                                             onClick={() => openMeetModal(course._id || course.slug)}
-                                                            className="flex-1 flex items-center justify-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold py-2.5 rounded-xl transition-colors duration-200 cursor-pointer"
+                                                            className="flex items-center justify-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold py-2.5 rounded-xl transition-colors duration-200 cursor-pointer"
                                                             title="Send Meet link to students of this course"
                                                        >
                                                             🔴 Send Meet
                                                        </button>
                                                        <button
+                                                            type="button"
+                                                            disabled={togglingIndex === index}
+                                                            onClick={() => toggleCourseEnabled(course, index)}
+                                                            className={`flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 rounded-xl transition-colors duration-200 cursor-pointer disabled:opacity-50 ${isEnabled ? "bg-amber-50 hover:bg-amber-100 text-amber-700" : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"}`}
+                                                            title={isEnabled ? "Disable course on user side" : "Enable course on user side"}
+                                                       >
+                                                            {isEnabled ? <HiOutlineEyeOff className="w-4 h-4 shrink-0" /> : <HiOutlineEye className="w-4 h-4 shrink-0" />}
+                                                            {togglingIndex === index ? "Updating..." : (isEnabled ? "Disable" : "Enable")}
+                                                       </button>
+                                                       <button
                                                             onClick={() => openEdit(course, index)}
-                                                            className="flex-1 flex items-center justify-center gap-1 bg-orange-500/10 hover:bg-orange-500/20 text-orange-600 text-xs font-bold py-2.5 rounded-xl transition-colors duration-200 cursor-pointer"
+                                                            className="flex items-center justify-center gap-1 bg-orange-500/10 hover:bg-orange-500/20 text-orange-600 text-xs font-bold py-2.5 rounded-xl transition-colors duration-200 cursor-pointer"
                                                        >
                                                             Edit
                                                        </button>
                                                        <button
                                                             onClick={() => deleteCourse(index)}
-                                                            className="flex-1 flex items-center justify-center gap-1 bg-gray-100 hover:bg-red-50 text-gray-600 hover:text-red-500 text-xs font-bold py-2.5 rounded-xl transition-colors duration-200 cursor-pointer"
+                                                            className="flex items-center justify-center gap-1 bg-gray-100 hover:bg-red-50 text-gray-600 hover:text-red-500 text-xs font-bold py-2.5 rounded-xl transition-colors duration-200 cursor-pointer"
                                                        >
                                                             Delete
                                                        </button>
                                                   </div>
                                              </div>
                                         </div>
-                                   ))}
+                                        );
+                                   })}
                               </div>
                          )
                     ) : (

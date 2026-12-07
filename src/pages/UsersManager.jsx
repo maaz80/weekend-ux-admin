@@ -24,7 +24,7 @@ export default function UsersManager() {
 
                const [usersRes, coursesRes] = await Promise.all([
                     fetch(`${API_URL}/admin/users`, { headers }),
-                    fetch(`${API_URL}/courses`)
+                    fetch(`${API_URL}/admin/courses`, { headers })
                ]);
 
                if (usersRes.ok) {

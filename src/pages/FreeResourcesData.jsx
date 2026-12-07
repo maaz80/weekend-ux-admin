@@ -73,7 +73,9 @@ export default function FreeResourcesData() {
                try {
                     const [contentResponse, coursesResponse] = await Promise.all([
                          fetch(`${API_URL}/free-resources`),
-                         fetch(`${API_URL}/courses`),
+                         fetch(`${API_URL}/admin/courses`, {
+                              headers: { Authorization: `Bearer ${getAdminToken()}` }
+                         }),
                     ]);
                     const [data, courseData] = await Promise.all([
                          contentResponse.json(),

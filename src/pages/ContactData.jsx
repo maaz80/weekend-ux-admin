@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { HiOutlineSave, HiOutlineUpload, HiOutlinePhotograph } from "react-icons/hi";
+import { HiOutlineSave, HiOutlineUpload, HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineLocationMarker, HiOutlinePhone } from "react-icons/hi";
 import Breadcrumb from "../components/BreadCrumb";
 import ImageUploader from "../components/ImageUploader";
 import { getAdminToken } from "../utils/auth.js";
@@ -36,6 +36,14 @@ export default function ContactData() {
      // Map Image State
      const [mapImage, setMapImage] = useState("");
      const [mapImageFile, setMapImageFile] = useState(null);
+
+     // Map Overlay Card State
+     const [mapCardEnabled, setMapCardEnabled] = useState(true);
+     const [mapCardTitle, setMapCardTitle] = useState("");
+     const [mapCardAddress, setMapCardAddress] = useState("");
+     const [mapCardMobile, setMapCardMobile] = useState("");
+     const [mapCardMetro, setMapCardMetro] = useState("");
+     const [mapCardLink, setMapCardLink] = useState("");
 
      // Social State
      const [socialsTitle, setSocialsTitle] = useState("");
@@ -77,6 +85,14 @@ export default function ContactData() {
                     setSocials(Array.isArray(soc.platform) ? soc.platform : []);
 
                     setMapImage(data.mapimage || "");
+
+                    const mc = data.mapCard || {};
+                    setMapCardEnabled(mc.enabled !== false);
+                    setMapCardTitle(mc.title || "");
+                    setMapCardAddress(mc.address || "");
+                    setMapCardMobile(mc.mobile || "");
+                    setMapCardMetro(mc.nearestMetro || "");
+                    setMapCardLink(mc.mapLink || "");
 
                     const rb = data.relatedBlogs || {};
                     setBlogsTitle(rb.title || "");
@@ -130,6 +146,14 @@ export default function ContactData() {
                          }
                     },
                     mapimage: mapImage,
+                    mapCard: {
+                         enabled: mapCardEnabled,
+                         title: mapCardTitle,
+                         address: mapCardAddress,
+                         mobile: mapCardMobile,
+                         nearestMetro: mapCardMetro,
+                         mapLink: mapCardLink
+                    },
                     relatedBlogs: {
                          title: blogsTitle,
                          startheading: blogsStart,
@@ -227,6 +251,7 @@ export default function ContactData() {
                     <button onClick={() => setActiveTab("inquiries")} className={tabBtnClass("inquiries")}>Inquiries</button>
                     <button onClick={() => setActiveTab("socials")} className={tabBtnClass("socials")}>Social Links ({socials.length})</button>
                     <button onClick={() => setActiveTab("images")} className={tabBtnClass("images")}>Images</button>
+                    <button onClick={() => setActiveTab("map")} className={tabBtnClass("map")}>Map & Overlay Card</button>
                     <button onClick={() => setActiveTab("blogs")} className={tabBtnClass("blogs")}>Related Blogs</button>
                </div>
 
@@ -437,7 +462,7 @@ export default function ContactData() {
                               </div>
 
                               {/* Left Section Image */}
-                              <div className="space-y-1.5 pb-6 border-b border-gray-100">
+                              <div className="space-y-1.5">
                                    <label className={labelClass}>Left Section Banner Image</label>
                                    <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center">
                                         <div className="h-20 w-32 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-center p-2 overflow-hidden shrink-0">
@@ -460,29 +485,170 @@ export default function ContactData() {
                                         </div>
                                    </div>
                               </div>
+                         </div>
+                    )}
 
-                              {/* Map Image */}
-                              <div className="space-y-1.5">
-                                   <label className={labelClass}>Google Map Display Image</label>
+                    {activeTab === "map" && (
+                         <div className="bg-white rounded-xl p-6 shadow-md shadow-gray-200/50 space-y-6 max-w-4xl">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-3">
+                                   <div>
+                                        <h2 className="text-lg font-bold text-gray-800">Map Image & Floating Classroom Card</h2>
+                                        <p className="text-xs text-gray-400 mt-0.5">Upload the clean map background image and configure the dynamic info card displayed over the left side of the map.</p>
+                                   </div>
+                                   <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 bg-gray-100 px-3 py-2 rounded-lg cursor-pointer shrink-0">
+                                        <input
+                                             type="checkbox"
+                                             checked={mapCardEnabled}
+                                             onChange={(e) => setMapCardEnabled(e.target.checked)}
+                                             className="accent-orange-500 w-4 h-4"
+                                        />
+                                        Show Card on Map
+                                   </label>
+                              </div>
+
+                              {/* Map Background Image */}
+                              <div className="space-y-2 pb-6 border-b border-gray-100">
+                                   <label className={labelClass}>Map Background Image</label>
                                    <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center">
-                                        <div className="h-20 w-32 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-center p-2 overflow-hidden shrink-0">
+                                        <div className="h-24 w-40 rounded-xl bg-gray-900 border border-gray-200 flex items-center justify-center overflow-hidden shrink-0">
                                              {mapImageFile ? (
-                                                  <img src={URL.createObjectURL(mapImageFile)} className="max-h-full max-w-full object-cover rounded-lg" alt="Preview" />
+                                                  <img src={URL.createObjectURL(mapImageFile)} className="w-full h-full object-cover" alt="Map Preview" />
                                              ) : mapImage ? (
-                                                  <img src={mapImage} className="max-h-full max-w-full object-cover rounded-lg" alt="Current Map" />
+                                                  <img src={mapImage} className="w-full h-full object-cover" alt="Current Map" />
                                              ) : (
-                                                  <HiOutlinePhotograph className="w-6 h-6 text-gray-400" />
+                                                  <HiOutlinePhotograph className="w-7 h-7 text-gray-400" />
                                              )}
                                         </div>
-                                        <div className="flex-1 w-full relative">
+                                        <div className="flex-1 w-full space-y-2">
                                              <div className="border border-dashed border-gray-300 hover:border-orange-500 rounded-xl px-4 py-4 bg-gray-50/50 hover:bg-orange-50/10 transition flex items-center justify-center gap-2 cursor-pointer text-center relative group min-h-12">
                                                   <input type="file" accept="image/*" onChange={(e) => setMapImageFile(e.target.files[0])} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10" />
                                                   <div className="flex items-center gap-2 text-gray-500 group-hover:text-orange-500 transition">
                                                        <HiOutlineUpload className="w-4 h-4" />
-                                                       <span className="text-xs font-semibold">{mapImageFile ? mapImageFile.name : "Upload Map Image..."}</span>
+                                                       <span className="text-xs font-semibold">{mapImageFile ? mapImageFile.name : "Upload Map Background Image..."}</span>
                                                   </div>
                                              </div>
+                                             <input
+                                                  type="text"
+                                                  value={mapImage}
+                                                  onChange={(e) => setMapImage(e.target.value)}
+                                                  className={inputClass}
+                                                  placeholder="Or paste Map Image URL..."
+                                             />
                                         </div>
+                                   </div>
+                              </div>
+
+                              {/* Floating Card Details */}
+                              <div className="space-y-4">
+                                   <h3 className="text-sm font-bold text-gray-800">Left Card Details (Overlaid on Map)</h3>
+                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                             <label className={labelClass}>Card Title</label>
+                                             <input
+                                                  type="text"
+                                                  value={mapCardTitle}
+                                                  onChange={(e) => setMapCardTitle(e.target.value)}
+                                                  className={inputClass}
+                                                  placeholder="e.g. Our Classroom"
+                                             />
+                                        </div>
+                                        <div>
+                                             <label className={labelClass}>Mobile Number</label>
+                                             <input
+                                                  type="text"
+                                                  value={mapCardMobile}
+                                                  onChange={(e) => setMapCardMobile(e.target.value)}
+                                                  className={inputClass}
+                                                  placeholder="e.g. +91 9599272764"
+                                             />
+                                        </div>
+                                   </div>
+
+                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                             <label className={labelClass}>Address</label>
+                                             <textarea
+                                                  value={mapCardAddress}
+                                                  onChange={(e) => setMapCardAddress(e.target.value)}
+                                                  rows={4}
+                                                  className={`${inputClass} resize-none`}
+                                                  placeholder={"C - 117, Phase, 1,\nIndustrial Area Phase I, Block I,\nNaraina Vihar, Industrial Area,\nNew Delhi, Delhi 110028"}
+                                             />
+                                        </div>
+                                        <div className="space-y-4">
+                                             <div>
+                                                  <label className={labelClass}>Nearest Metro</label>
+                                                  <textarea
+                                                       value={mapCardMetro}
+                                                       onChange={(e) => setMapCardMetro(e.target.value)}
+                                                       rows={2}
+                                                       className={`${inputClass} resize-none`}
+                                                       placeholder={"Naraina Vihar Metro Station\n(Pink Line)"}
+                                                  />
+                                             </div>
+                                             <div>
+                                                  <label className={labelClass}>Google Maps Link (Optional)</label>
+                                                  <input
+                                                       type="url"
+                                                       value={mapCardLink}
+                                                       onChange={(e) => setMapCardLink(e.target.value)}
+                                                       className={inputClass}
+                                                       placeholder="https://maps.google.com/..."
+                                                  />
+                                             </div>
+                                        </div>
+                                   </div>
+                              </div>
+
+                              {/* Live Preview */}
+                              <div className="pt-4 border-t border-gray-100 space-y-2">
+                                   <label className={labelClass}>Live Preview</label>
+                                   <div className="relative rounded-2xl overflow-hidden bg-gray-900 min-h-72 flex items-center justify-center">
+                                        {(mapImageFile || mapImage) ? (
+                                             <img
+                                                  src={mapImageFile ? URL.createObjectURL(mapImageFile) : mapImage}
+                                                  className="w-full h-72 object-cover"
+                                                  alt="Map Live Preview"
+                                             />
+                                        ) : (
+                                             <div className="text-xs text-gray-400">Upload a map image above to preview it here</div>
+                                        )}
+
+                                        {mapCardEnabled && (
+                                             <div className="absolute top-4 left-4 w-72 bg-[#FFD200] text-[#141414] rounded-xl p-4 shadow-xl border border-black/10">
+                                                  <div className="flex items-center gap-2.5 pb-3 border-b border-black/15">
+                                                       <div className="w-8 h-8 rounded-full bg-[#141414] text-[#FFD200] flex items-center justify-center shrink-0">
+                                                            <HiOutlineAcademicCap className="w-4 h-4" />
+                                                       </div>
+                                                       <span className="font-bold text-sm leading-tight">
+                                                            {mapCardTitle || "Our Classroom"}
+                                                       </span>
+                                                  </div>
+                                                  <div className="divide-y divide-black/15 text-[11px] leading-relaxed">
+                                                       {mapCardAddress && (
+                                                            <div className="flex items-start gap-2 py-2.5">
+                                                                 <HiOutlineLocationMarker className="w-4 h-4 shrink-0 mt-0.5" />
+                                                                 <div className="whitespace-pre-line">{mapCardAddress}</div>
+                                                            </div>
+                                                       )}
+                                                       {mapCardMobile && (
+                                                            <div className="flex items-center gap-2 py-2.5">
+                                                                 <HiOutlinePhone className="w-4 h-4 shrink-0" />
+                                                                 <span className="font-semibold">Mobile: {mapCardMobile}</span>
+                                                            </div>
+                                                       )}
+                                                       {mapCardMetro && (
+                                                            <div className="flex items-start gap-2 pt-2.5">
+                                                                 <span className="font-bold shrink-0">🚇</span>
+                                                                 <div>
+                                                                      <span className="font-bold block">Nearest Metro:</span>
+                                                                      <div className="whitespace-pre-line">{mapCardMetro}</div>
+                                                                 </div>
+                                                            </div>
+                                                       )}
+                                                  </div>
+                                             </div>
+                                        )}
                                    </div>
                               </div>
                          </div>

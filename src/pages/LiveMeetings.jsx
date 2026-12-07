@@ -51,7 +51,9 @@ export default function LiveMeetings() {
      const fetchCourses = async () => {
           setLoading(true);
           try {
-               const res = await fetch(`${API_URL}/courses`);
+               const res = await fetch(`${API_URL}/admin/courses`, {
+                    headers: { Authorization: `Bearer ${getAdminToken()}` }
+               });
                if (res.ok) {
                     const data = await res.json();
                     setCourses(data?.course || []);
