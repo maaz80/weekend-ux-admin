@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Editor from "../components/Editor";
 import ImageUploader from "../components/ImageUploader";
 import Breadcrumb from "../components/BreadCrumb";
-import { HiOutlinePlus, HiOutlineTrash, HiOutlineBookOpen, HiOutlineCalendar, HiOutlineClock, HiOutlineUserGroup, HiOutlinePencil, HiOutlineSparkles, HiOutlineCheck } from "react-icons/hi";
+import { HiOutlinePlus, HiOutlineTrash, HiOutlineBookOpen, HiOutlineCalendar, HiOutlineClock, HiOutlineUserGroup, HiOutlinePencil, HiOutlineSparkles, HiOutlineCheck, HiOutlineDocumentText, HiOutlinePhotograph, HiOutlineUser, HiOutlineShieldCheck, HiOutlineSearch } from "react-icons/hi";
 import { getAdminToken } from "../utils/auth";
 import { useToast } from "../context/ToastContext";
 
@@ -26,24 +26,7 @@ const DEFAULT_AUTHOR_TEMPLATES = [
      }
 ];
 
-const DEFAULT_REVIEWER_TEMPLATES = [
-     {
-          id: "rev-tpl-1",
-          label: "CA Sandesh C H - Faculty of ArivuPro",
-          name: "CA Sandesh C H",
-          designation: "Faculty of ArivuPro",
-          bio: "CA Sandesh C H is a professional course trainer in CA, CS, ACCA, and CIMA, associated with Christ University, GLA University, ICAI, and ArivuPro Academy, specializing in accounting and finance education.",
-          avatar: ""
-     },
-     {
-          id: "rev-tpl-2",
-          label: "Hrishabh Kumar - Design Mentor & Lead Reviewer",
-          name: "Hrishabh Kumar",
-          designation: "Design Mentor & Lead Reviewer",
-          bio: "Senior design consultant and product specialist reviewing curriculum, articles, and research at Weekend UX.",
-          avatar: ""
-     }
-];
+const DEFAULT_REVIEWER_TEMPLATES = [];
 
 export default function Blogs() {
      const { showToast } = useToast();
@@ -56,6 +39,7 @@ export default function Blogs() {
      const [date, setDate] = useState("");
      const [read, setRead] = useState("");
      const [content, setContent] = useState("");
+     const [keyTakeaways, setKeyTakeaways] = useState([]);
      const [image, setImage] = useState(null);
      const [seotitle, setSeoTitle] = useState("");
      const [seodescription, setSeoDescription] = useState("");
@@ -89,6 +73,9 @@ export default function Blogs() {
      const [reviewerDesignation, setReviewerDesignation] = useState('');
      const [reviewerBio, setReviewerBio] = useState('');
      const [reviewerAvatar, setReviewerAvatar] = useState(null);
+     const [reviewerProfileLink, setReviewerProfileLink] = useState('');
+     const [reviewerAssigned, setReviewerAssigned] = useState(false);
+     const [activeModalSection, setActiveModalSection] = useState('all');
 
      // Author Templates States
      const [authorTemplates, setAuthorTemplates] = useState(DEFAULT_AUTHOR_TEMPLATES);
@@ -119,6 +106,7 @@ export default function Blogs() {
      const [reviewerTplDesignation, setReviewerTplDesignation] = useState("");
      const [reviewerTplBio, setReviewerTplBio] = useState("");
      const [reviewerTplAvatar, setReviewerTplAvatar] = useState(null);
+     const [reviewerTplProfileLink, setReviewerTplProfileLink] = useState("");
 
      // Blog Page Configuration States
      const [heroStarttitle, setHeroStarttitle] = useState("");
@@ -161,7 +149,7 @@ export default function Blogs() {
                               }
                          }
                     }
-                    if (Array.isArray(data.reviewerTemplates) && data.reviewerTemplates.length > 0) {
+                    if (Array.isArray(data.reviewerTemplates)) {
                          setReviewerTemplates(data.reviewerTemplates);
                          localStorage.setItem("admin_reviewer_templates", JSON.stringify(data.reviewerTemplates));
                     } else {
@@ -169,7 +157,7 @@ export default function Blogs() {
                          if (localSavedRev) {
                               try {
                                    const parsed = JSON.parse(localSavedRev);
-                                   if (Array.isArray(parsed) && parsed.length > 0) {
+                                   if (Array.isArray(parsed)) {
                                         setReviewerTemplates(parsed);
                                    }
                               } catch (e) {
@@ -369,6 +357,7 @@ export default function Blogs() {
           setReviewerTplName("");
           setReviewerTplDesignation("");
           setReviewerTplBio("");
+          setReviewerTplProfileLink("");
           setReviewerTplAvatar(null);
           setShowReviewerTplForm(true);
      };
@@ -379,6 +368,7 @@ export default function Blogs() {
           setReviewerTplName(tpl.name || "");
           setReviewerTplDesignation(tpl.designation || "");
           setReviewerTplBio(tpl.bio || "");
+          setReviewerTplProfileLink(tpl.profileLink || "");
           setReviewerTplAvatar(tpl.avatar || null);
           setShowReviewerTplForm(true);
      };
@@ -395,6 +385,7 @@ export default function Blogs() {
                name: reviewerTplName.trim(),
                designation: reviewerTplDesignation.trim(),
                bio: reviewerTplBio.trim(),
+               profileLink: reviewerTplProfileLink.trim(),
                avatar: reviewerTplAvatar
           };
 
@@ -413,9 +404,14 @@ export default function Blogs() {
           await persistReviewerTemplates(updatedList);
      };
 
-     const handleResetDefaultReviewerTpls = async () => {
-          if (!window.confirm("Reset reviewer templates back to defaults?")) return;
-          await persistReviewerTemplates(DEFAULT_REVIEWER_TEMPLATES);
+     const handleClearReviewer = () => {
+          setReviewerAssigned(false);
+          setSelectedReviewerTemplateId('');
+          setReviewerName('');
+          setReviewerDesignation('');
+          setReviewerBio('');
+          setReviewerProfileLink('');
+          setReviewerAvatar(null);
      };
 
      const handleApplyReviewerTemplate = (tplId) => {
@@ -423,11 +419,13 @@ export default function Blogs() {
           if (!tplId) return;
           const found = reviewerTemplates.find(t => t.id === tplId);
           if (found) {
+               setReviewerAssigned(true);
                setReviewerName(found.name || '');
                setReviewerDesignation(found.designation || '');
                setReviewerBio(found.bio || '');
+               setReviewerProfileLink(found.profileLink || '');
                setReviewerAvatar(found.avatar || null);
-               showToast(`Reviewer details pre-filled from "${found.label || found.name}"`, "success");
+               showToast(`Reviewer assigned from "${found.label || found.name}"`, "success");
           }
      };
 
@@ -487,6 +485,7 @@ export default function Blogs() {
           setDate("");
           setRead("");
           setContent("");
+          setKeyTakeaways([]);
           setImage(null);
           setSeoTitle("");
           setSeoDescription("");
@@ -508,8 +507,11 @@ export default function Blogs() {
           setReviewerName('');
           setReviewerDesignation('');
           setReviewerBio('');
+          setReviewerProfileLink('');
           setReviewerAvatar(null);
+          setReviewerAssigned(false);
           setSelectedReviewerTemplateId('');
+          setActiveModalSection('all');
           setSchemas([]);
           setBlogHeroImage(null);
           setCategory("UI UX DESIGN");
@@ -532,6 +534,7 @@ export default function Blogs() {
           // Content is stored as array of { data: string }
           const joinedContent = blog.content ? blog.content.map(c => c.data).join("") : "";
           setContent(joinedContent);
+          setKeyTakeaways(Array.isArray(blog.keyTakeaways) ? blog.keyTakeaways : []);
           
           setImage(null);
           setSeoTitle(blog.seotitle || "");
@@ -570,8 +573,11 @@ export default function Blogs() {
           setReviewerName(blogReviewer.name || '');
           setReviewerDesignation(blogReviewer.designation || '');
           setReviewerBio(blogReviewer.bio || '');
+          setReviewerProfileLink(blogReviewer.profileLink || '');
           setReviewerAvatar(blogReviewer.avatar || null);
+          setReviewerAssigned(Boolean(blogReviewer.name && blogReviewer.name.trim()));
           setSelectedReviewerTemplateId('');
+          setActiveModalSection('all');
           setBlogHeroImage(blog.heroImage || null);
           setCategory(blog.category || "UI UX DESIGN");
           setBadge(blog.badge || "✓");
@@ -599,6 +605,8 @@ export default function Blogs() {
           // Wrap html content in schema's format: content: [{ data: content }]
           const contentArray = [{ data: content }];
           formData.append("content", JSON.stringify(contentArray));
+          const cleanedTakeaways = keyTakeaways.map((item) => String(item || "").trim()).filter(Boolean);
+          formData.append("keyTakeaways", JSON.stringify(cleanedTakeaways));
           const faqPayload = {
                title: faqTitle,
                startheading: faqStartheading,
@@ -620,12 +628,22 @@ export default function Blogs() {
           };
           formData.append('author', JSON.stringify(authorPayload));
 
-          const reviewerPayload = {
-               name: reviewerName,
-               designation: reviewerDesignation,
-               bio: reviewerBio,
-               avatar: typeof reviewerAvatar === "string" ? reviewerAvatar : ""
-          };
+          const hasValidReviewer = reviewerAssigned && Boolean(reviewerName.trim());
+          const reviewerPayload = hasValidReviewer
+               ? {
+                    name: reviewerName.trim(),
+                    designation: reviewerDesignation.trim(),
+                    bio: reviewerBio.trim(),
+                    profileLink: reviewerProfileLink.trim(),
+                    avatar: typeof reviewerAvatar === "string" ? reviewerAvatar : ""
+               }
+               : {
+                    name: "",
+                    designation: "",
+                    bio: "",
+                    profileLink: "",
+                    avatar: ""
+               };
           formData.append('reviewer', JSON.stringify(reviewerPayload));
           formData.append('schemas', JSON.stringify(schemas));
 
@@ -644,7 +662,7 @@ export default function Blogs() {
           if (isImageFile(authorAvatar)) {
                formData.append("authorAvatar", authorAvatar, authorAvatar.name || "author-avatar");
           }
-          if (isImageFile(reviewerAvatar)) {
+          if (hasValidReviewer && isImageFile(reviewerAvatar)) {
                formData.append("reviewerAvatar", reviewerAvatar, reviewerAvatar.name || "reviewer-avatar");
           }
 
@@ -903,6 +921,19 @@ export default function Blogs() {
                                                   </span>
                                              </div>
 
+                                             <div className="flex items-center justify-between text-[11px]">
+                                                  <span className="text-gray-400 font-medium">Reviewer:</span>
+                                                  {(blog.reviewer?.name || blog.reviewedBy?.name) ? (
+                                                       <span className="font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full truncate max-w-44">
+                                                            {blog.reviewer?.name || blog.reviewedBy?.name}
+                                                       </span>
+                                                  ) : (
+                                                       <span className="font-medium text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+                                                            Not Assigned
+                                                       </span>
+                                                  )}
+                                             </div>
+
                                              <div className="flex gap-2.5 pt-2">
                                                   <button
                                                        onClick={() => openEdit(blog)}
@@ -926,559 +957,750 @@ export default function Blogs() {
 
                {/* Add / Edit Blog Post Modal */}
                {showModal && (
-                    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                         <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto flex flex-col justify-between">
+                    <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-3 sm:p-5">
+                         <div className="bg-gray-50 w-full max-w-4xl rounded-2xl shadow-2xl border border-gray-200 max-h-[92vh] flex flex-col overflow-hidden">
                               {/* Modal Header */}
-                              <div className="flex items-center justify-between px-7 py-5 border-b border-gray-100 sticky top-0 bg-white rounded-t-2xl z-10">
-                                   <div>
-                                        <h2 className="text-lg font-bold text-gray-900">
-                                             {editItem ? "Edit Blog Post" : "Upload Blog Post"}
-                                        </h2>
-                                        <p className="text-xs text-gray-400 mt-0.5">
-                                             Fill in metadata, upload a cover photo, and write the article content.
-                                        </p>
+                              <div className="bg-white border-b border-gray-200/80 px-6 sm:px-7 pt-5 pb-3.5 shrink-0">
+                                   <div className="flex items-start justify-between gap-4">
+                                        <div>
+                                             <h2 className="text-lg font-bold text-gray-900 tracking-tight">
+                                                  {editItem ? "Edit Blog Post" : "Upload Blog Post"}
+                                             </h2>
+                                             <p className="text-xs text-gray-500 mt-0.5">
+                                                  Organized by section — jump directly to any group or edit all fields in one view.
+                                             </p>
+                                        </div>
+                                        <button
+                                             type="button"
+                                             onClick={() => setShowModal(false)}
+                                             className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 transition-colors cursor-pointer shrink-0"
+                                        >
+                                             ✕
+                                        </button>
                                    </div>
-                                   <button
-                                        onClick={() => setShowModal(false)}
-                                        className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 transition-colors cursor-pointer"
-                                   >
-                                        ✕
-                                   </button>
+
+                                   {/* Clean Section Filter Pills */}
+                                   <div className="flex items-center gap-2 overflow-x-auto pt-3.5 pb-0.5">
+                                        {[
+                                             { id: "all", label: "All Sections" },
+                                             { id: "basic", label: "Basic & Hero" },
+                                             { id: "content", label: "Media, Takeaways & Content" },
+                                             { id: "author", label: "Author & Reviewer" },
+                                             { id: "seo", label: "SEO, Schema & FAQs" }
+                                        ].map((tab) => (
+                                             <button
+                                                  key={tab.id}
+                                                  type="button"
+                                                  onClick={() => setActiveModalSection(tab.id)}
+                                                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                                                       activeModalSection === tab.id
+                                                            ? "bg-orange-500 text-white shadow-xs"
+                                                            : "bg-gray-100 text-gray-600 hover:bg-gray-200/70 hover:text-gray-900"
+                                                  }`}
+                                             >
+                                                  {tab.label}
+                                             </button>
+                                        ))}
+                                   </div>
                               </div>
 
                               {/* Modal Content */}
-                              <div className="px-7 py-6 space-y-5">
-                                   {/* Basic Info */}
-                                   <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-2">Basic Info</p>
+                              <div className="px-5 sm:px-7 py-6 space-y-6 overflow-y-auto flex-1">
 
-                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <div className="space-y-1.5">
-                                             <label className={labelClass}>Blog Title</label>
-                                             <input
-                                                  value={title}
-                                                  onChange={(e) => setTitle(e.target.value)}
-                                                  placeholder="e.g. Master UX Design in 30 Days"
-                                                  className={inputClass}
-                                                  required
-                                             />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                             <label className={labelClass}>Reading Time</label>
-                                             <input
-                                                  value={read}
-                                                  onChange={(e) => setRead(e.target.value)}
-                                                  placeholder="e.g. 5 min read"
-                                                  className={inputClass}
-                                                  required
-                                             />
-                                        </div>
-                                   </div>
-
-                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <div className="space-y-1.5">
-                                             <label className={labelClass}>Blog Category / Tag</label>
-                                             <input
-                                                  value={category}
-                                                  onChange={(e) => setCategory(e.target.value)}
-                                                  placeholder="e.g. UI UX DESIGN or ARTICLE"
-                                                  className={inputClass}
-                                             />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                             <label className={labelClass}>Badge Icon / Symbol</label>
-                                             <input
-                                                  value={badge}
-                                                  onChange={(e) => setBadge(e.target.value)}
-                                                  placeholder="e.g. ✓ or ★"
-                                                  className={inputClass}
-                                             />
-                                        </div>
-                                   </div>
-
-                                   {/* Hero Right Graphic / Illustration */}
-                                   <div className="space-y-2 bg-gray-50/70 p-4 rounded-xl border border-gray-200">
-                                        <div className="flex items-center justify-between">
-                                             <label className={labelClass}>Hero Right Graphic / Illustration</label>
-                                             <span className="text-[10px] font-bold text-orange-500 uppercase tracking-wider">Blog Hero Right Graphic</span>
-                                        </div>
-                                        <ImageUploader
-                                             setImage={setBlogHeroImage}
-                                             initialImage={typeof blogHeroImage === "string" ? blogHeroImage : (typeof editItem?.heroImage === "string" ? editItem.heroImage : null)}
-                                        />
-                                        <p className="text-[11px] text-gray-400 mt-1">Upload the right-side graphic illustration for this blog hero (e.g. 3D icon, creative badge, or article graphic).</p>
-                                   </div>
-
-                                   {/* Hero Two-Tone Heading Customization */}
-                                   <div className="space-y-3 bg-gray-50/50 p-4 rounded-xl border border-gray-150">
-                                        <p className="text-[11px] font-bold text-gray-500 uppercase tracking-widest border-b border-gray-200/60 pb-1.5">Hero Headings & CTA (Course Details Style)</p>
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>Hero Start Heading (White)</label>
-                                                  <input
-                                                       value={heroStartHeading}
-                                                       onChange={(e) => setHeroStartHeading(e.target.value)}
-                                                       placeholder="Optional: Line 1 white heading"
-                                                       className={inputClass}
-                                                  />
+                                   {/* 1. BASIC INFO & HERO */}
+                                   {(activeModalSection === "all" || activeModalSection === "basic") && (
+                                        <div className="bg-white rounded-2xl border border-gray-200/80 p-5 sm:p-6 shadow-xs space-y-5">
+                                             <div className="flex items-center gap-2.5 border-b border-gray-100 pb-3">
+                                                  <span className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">
+                                                       <HiOutlineDocumentText className="w-4 h-4" />
+                                                  </span>
+                                                  <div>
+                                                       <h3 className="text-sm font-bold text-gray-900">Basic Details & Hero</h3>
+                                                       <p className="text-[11px] text-gray-400">Title, publishing info, slug, and hero banner styling</p>
+                                                  </div>
                                              </div>
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>Hero Mid Heading (Yellow)</label>
-                                                  <input
-                                                       value={heroMidHeading}
-                                                       onChange={(e) => setHeroMidHeading(e.target.value)}
-                                                       placeholder="Optional: Line 2 yellow heading"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                        </div>
-                                        <p className="text-[11px] text-gray-400">Leave heading fields blank to automatically split the Blog Title into two lines (white + yellow) matching Course Details.</p>
 
-                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                                             <div className="sm:col-span-2 space-y-1.5">
-                                                  <label className={labelClass}>Hero Overview / Summary</label>
-                                                  <input
-                                                       value={overview}
-                                                       onChange={(e) => setOverview(e.target.value)}
-                                                       placeholder="Brief summary under hero title (defaults to SEO description)"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>Hero Button Text</label>
-                                                  <input
-                                                       value={buttonText}
-                                                       onChange={(e) => setButtonText(e.target.value)}
-                                                       placeholder="e.g. READ ARTICLE"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                        </div>
-                                   </div>
-
-                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <div className="space-y-1.5">
-                                             <label className={labelClass}>Publish Date</label>
-                                             <input
-                                                  type="text"
-                                                  value={date}
-                                                  placeholder="e.g. June 19, 2026 or 22nd July, 2026"
-                                                  onChange={(e) => setDate(e.target.value)}
-                                                  className={inputClass}
-                                                  required
-                                             />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                             <label className={labelClass}>URL Slug / Path</label>
-                                             <input
-                                                  value={slug}
-                                                  onChange={(e) => setSlug(e.target.value)}
-                                                  placeholder="e.g. master-ux-design"
-                                                  className={inputClass}
-                                             />
-                                        </div>
-                                   </div>
-
-                                   <div className="flex items-center gap-2 py-1 bg-gray-50/50 p-3 rounded-xl border border-gray-150">
-                                        <input
-                                             type="checkbox"
-                                             id="featured-checkbox"
-                                             checked={featured}
-                                             onChange={(e) => setFeatured(e.target.checked)}
-                                             className="w-4 h-4 text-orange-500 border-gray-300 rounded focus:ring-orange-500 cursor-pointer"
-                                        />
-                                        <label htmlFor="featured-checkbox" className="text-xs font-bold text-gray-700 cursor-pointer select-none">
-                                             Mark as Featured Blog (Will show in the Featured Blogs section)
-                                        </label>
-                                   </div>
-
-                                   {/* Cover Image */}
-                                   <div className="space-y-1.5">
-                                        <div className="flex items-center justify-between">
-                                             <label className={labelClass}>Cover Image</label>
-                                             <span className="text-[10px] font-bold text-orange-500 uppercase tracking-wider">Recommended: 900 x 600 px (3:2)</span>
-                                        </div>
-                                        <ImageUploader setImage={setImage} initialImage={editItem?.image} />
-                                        <p className="text-[11px] text-gray-400 mt-1">Suggested size: 900 x 600 px (works best across mobile & PC screens).</p>
-                                        <div className="mt-2">
-                                             <label className={labelClass}>Image Alt Text</label>
-                                             <input
-                                                  value={alt}
-                                                  onChange={(e) => setAlt(e.target.value)}
-                                                  placeholder="e.g. Person studying interface design mockup"
-                                                  className={inputClass}
-                                             />
-                                        </div>
-                                   </div>
-
-                                   {/* SEO Settings */}
-                                   <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-2 pt-2">SEO Configurations</p>
-
-                                   <div className="grid grid-cols-1 gap-4">
-                                        <div className="space-y-1.5">
-                                             <label className={labelClass}>SEO Title</label>
-                                             <input
-                                                  value={seotitle}
-                                                  onChange={(e) => setSeoTitle(e.target.value)}
-                                                  placeholder="SEO Optimized Page Title"
-                                                  className={inputClass}
-                                             />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                             <label className={labelClass}>SEO Description</label>
-                                             <textarea
-                                                  value={seodescription}
-                                                  onChange={(e) => setSeoDescription(e.target.value)}
-                                                  placeholder="Optimize SEO description for search results snippet..."
-                                                  rows={2}
-                                                  className={inputClass}
-                                             />
-                                        </div>
-                                   </div>
-
-                                   {/* Schemas Section */}
-                                   <div className="space-y-3 bg-gray-50/50 p-4 rounded-xl border border-gray-150">
-                                        <p className="text-[11px] font-bold text-gray-500 uppercase tracking-widest border-b border-gray-200/60 pb-1.5">JSON-LD Schema Scripts</p>
-                                        <div className="space-y-3">
-                                             {schemas.map((schema, index) => (
-                                                  <div key={index} className="flex gap-2 items-start">
-                                                       <textarea
-                                                            value={schema}
-                                                            onChange={e => {
-                                                                 const newSchemas = [...schemas];
-                                                                 newSchemas[index] = e.target.value;
-                                                                 setSchemas(newSchemas);
-                                                            }}
-                                                            placeholder='e.g. {"@context": "https://schema.org", "@type": "BlogPosting", ...}'
-                                                            rows={2}
+                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                  <div className="space-y-1.5">
+                                                       <label className={labelClass}>Blog Title *</label>
+                                                       <input
+                                                            value={title}
+                                                            onChange={(e) => setTitle(e.target.value)}
+                                                            placeholder="e.g. Master UX Design in 30 Days"
+                                                            className={inputClass}
+                                                            required
+                                                       />
+                                                  </div>
+                                                  <div className="space-y-1.5">
+                                                       <label className={labelClass}>URL Slug / Path</label>
+                                                       <input
+                                                            value={slug}
+                                                            onChange={(e) => setSlug(e.target.value)}
+                                                            placeholder="e.g. master-ux-design"
                                                             className={inputClass}
                                                        />
-                                                       <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                 const newSchemas = schemas.filter((_, idx) => idx !== index);
-                                                                 setSchemas(newSchemas);
-                                                            }}
-                                                            className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg text-xs transition-colors cursor-pointer mt-1"
-                                                       >
-                                                            ✕
-                                                       </button>
                                                   </div>
-                                             ))}
-                                             <button
-                                                  type="button"
-                                                  onClick={() => setSchemas([...schemas, ''])}
-                                                  className="text-orange-500 hover:text-orange-600 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                                             >
-                                                  + Add Schema Script
-                                             </button>
-                                        </div>
-                                   </div>
+                                                  <div className="space-y-1.5">
+                                                       <label className={labelClass}>Publish Date</label>
+                                                       <input
+                                                            type="text"
+                                                            value={date}
+                                                            placeholder="e.g. June 19, 2026"
+                                                            onChange={(e) => setDate(e.target.value)}
+                                                            className={inputClass}
+                                                            required
+                                                       />
+                                                  </div>
+                                                  <div className="space-y-1.5">
+                                                       <label className={labelClass}>Reading Time</label>
+                                                       <input
+                                                            value={read}
+                                                            onChange={(e) => setRead(e.target.value)}
+                                                            placeholder="e.g. 5 min read"
+                                                            className={inputClass}
+                                                            required
+                                                       />
+                                                  </div>
+                                                  <div className="space-y-1.5">
+                                                       <label className={labelClass}>Blog Category / Tag</label>
+                                                       <input
+                                                            value={category}
+                                                            onChange={(e) => setCategory(e.target.value)}
+                                                            placeholder="e.g. UI UX DESIGN or ARTICLE"
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                                  <div className="space-y-1.5">
+                                                       <label className={labelClass}>Badge Icon / Symbol</label>
+                                                       <input
+                                                            value={badge}
+                                                            onChange={(e) => setBadge(e.target.value)}
+                                                            placeholder="e.g. ✓ or ★"
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                             </div>
 
-                                   {/* Author Information Section */}
-                                   <div className="space-y-4 pt-2">
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-2">
-                                             <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Author Information</p>
-                                             {authorTemplates.length > 0 && (
-                                                  <span className="text-[11px] text-orange-600 font-medium bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-100">
-                                                       {authorTemplates.length} Template(s) Available
+                                             <label
+                                                  htmlFor="featured-checkbox"
+                                                  className="flex items-center gap-2.5 p-3.5 rounded-xl bg-gray-50 border border-gray-200/80 cursor-pointer select-none hover:bg-orange-50/40 transition-colors"
+                                             >
+                                                  <input
+                                                       type="checkbox"
+                                                       id="featured-checkbox"
+                                                       checked={featured}
+                                                       onChange={(e) => setFeatured(e.target.checked)}
+                                                       className="w-4 h-4 text-orange-500 border-gray-300 rounded focus:ring-orange-500 cursor-pointer"
+                                                  />
+                                                  <span className="text-xs font-semibold text-gray-700">
+                                                       Mark as Featured Blog (shows in the Featured Blogs section)
                                                   </span>
-                                             )}
-                                        </div>
+                                             </label>
 
-                                        {/* Author Template Dropdown Auto-Fill */}
-                                        <div className="bg-linear-to-r from-orange-50/80 to-amber-50/50 p-4 rounded-xl border border-orange-200/80 shadow-xs space-y-2">
-                                             <div className="flex items-center justify-between">
-                                                  <label className="text-xs font-bold text-orange-900 uppercase tracking-wider flex items-center gap-1.5">
-                                                       <HiOutlineSparkles className="w-4 h-4 text-orange-500" />
-                                                       Select Author Template to Auto-Fill
-                                                  </label>
-                                                  <button
-                                                       type="button"
-                                                       onClick={() => {
-                                                            setShowModal(false);
-                                                            setShowTemplatesModal(true);
-                                                       }}
-                                                       className="text-[11px] font-bold text-orange-600 hover:text-orange-700 underline cursor-pointer"
-                                                  >
-                                                       + Manage Templates
-                                                  </button>
-                                             </div>
-                                             <select
-                                                  value={selectedTemplateId}
-                                                  onChange={(e) => handleApplyTemplate(e.target.value)}
-                                                  className="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 bg-white text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all cursor-pointer shadow-xs"
-                                             >
-                                                  <option value="">-- Choose Author Template to Auto-Fill Author Details --</option>
-                                                  {authorTemplates.map((tpl) => (
-                                                       <option key={tpl.id} value={tpl.id}>
-                                                            {tpl.label || tpl.name} ({tpl.designation || 'Author'})
-                                                       </option>
-                                                  ))}
-                                             </select>
-                                        </div>
+                                             {/* Hero Customization Sub-block */}
+                                             <div className="pt-2 border-t border-gray-100 space-y-4">
+                                                  <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Hero Headings & Right Graphic (Optional)</p>
 
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>Author Name</label>
-                                                  <input
-                                                       value={authorName}
-                                                       onChange={(e) => setAuthorName(e.target.value)}
-                                                       placeholder="e.g. Vipul Rajput"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>Author Designation</label>
-                                                  <input
-                                                       value={authorDesignation}
-                                                       onChange={(e) => setAuthorDesignation(e.target.value)}
-                                                       placeholder="e.g. SEO & AEO Expert"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5 sm:col-span-2">
-                                                  <label className={labelClass}>Author Bio</label>
-                                                  <textarea
-                                                       value={authorBio}
-                                                       onChange={(e) => setAuthorBio(e.target.value)}
-                                                       placeholder="Short bio about the author..."
-                                                       rows={3}
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5 sm:col-span-2">
-                                                  <label className={labelClass}>Author Image</label>
-                                                  <ImageUploader setImage={setAuthorAvatar} initialImage={authorAvatar} />
-                                             </div>
-                                        </div>
-                                   </div>
-
-                                   {/* Reviewed By Information Section */}
-                                   <div className="space-y-4 pt-2 border-t border-gray-100">
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-2">
-                                             <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Reviewed By Information</p>
-                                             {reviewerTemplates.length > 0 && (
-                                                  <span className="text-[11px] text-orange-600 font-medium bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-100">
-                                                       {reviewerTemplates.length} Template(s) Available
-                                                  </span>
-                                             )}
-                                        </div>
-
-                                        {/* Reviewer Template Dropdown Auto-Fill */}
-                                        <div className="bg-linear-to-r from-orange-50/80 to-amber-50/50 p-4 rounded-xl border border-orange-200/80 shadow-xs space-y-2">
-                                             <div className="flex items-center justify-between">
-                                                  <label className="text-xs font-bold text-orange-900 uppercase tracking-wider flex items-center gap-1.5">
-                                                       <HiOutlineSparkles className="w-4 h-4 text-orange-500" />
-                                                       Select Reviewer Template to Auto-Fill
-                                                  </label>
-                                                  <button
-                                                       type="button"
-                                                       onClick={() => {
-                                                            setShowModal(false);
-                                                            setShowReviewerTemplatesModal(true);
-                                                       }}
-                                                       className="text-[11px] font-bold text-orange-600 hover:text-orange-700 underline cursor-pointer"
-                                                  >
-                                                       + Manage Templates
-                                                  </button>
-                                             </div>
-                                             <select
-                                                  value={selectedReviewerTemplateId}
-                                                  onChange={(e) => handleApplyReviewerTemplate(e.target.value)}
-                                                  className="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 bg-white text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all cursor-pointer shadow-xs"
-                                             >
-                                                  <option value="">-- Choose Reviewer Template to Auto-Fill Reviewer Details --</option>
-                                                  {reviewerTemplates.map((tpl) => (
-                                                       <option key={tpl.id} value={tpl.id}>
-                                                            {tpl.label || tpl.name} ({tpl.designation || 'Reviewer'})
-                                                       </option>
-                                                  ))}
-                                             </select>
-                                        </div>
-
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>Reviewer Name</label>
-                                                  <input
-                                                       value={reviewerName}
-                                                       onChange={(e) => setReviewerName(e.target.value)}
-                                                       placeholder="e.g. CA Sandesh C H"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>Reviewer Designation</label>
-                                                  <input
-                                                       value={reviewerDesignation}
-                                                       onChange={(e) => setReviewerDesignation(e.target.value)}
-                                                       placeholder="e.g. Faculty of ArivuPro"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5 sm:col-span-2">
-                                                  <label className={labelClass}>Reviewer Bio</label>
-                                                  <textarea
-                                                       value={reviewerBio}
-                                                       onChange={(e) => setReviewerBio(e.target.value)}
-                                                       placeholder="Short bio about the reviewer..."
-                                                       rows={3}
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5 sm:col-span-2">
-                                                  <label className={labelClass}>Reviewer Image</label>
-                                                  <ImageUploader setImage={setReviewerAvatar} initialImage={reviewerAvatar} />
-                                             </div>
-                                        </div>
-                                   </div>
-
-                                   {/* WYSIWYG Editor */}
-                                   <div className="space-y-2 border-t border-gray-100 pt-4">
-                                        <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block">
-                                             Article Content
-                                        </label>
-                                        <div className="rounded-xl overflow-hidden bg-white shadow-sm shadow-gray-250/20">
-                                             <Editor value={content} onChange={setContent} />
-                                        </div>
-                                   </div>
-
-                                   {/* FAQ Section */}
-                                   <div className="space-y-4 border-t border-gray-100 pt-4">
-                                        <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-2">Frequently Asked Questions (FAQs)</p>
-                                        
-                                        {/* FAQ Headings Inputs */}
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>FAQ Section Title</label>
-                                                  <input
-                                                       value={faqTitle}
-                                                       onChange={(e) => setFaqTitle(e.target.value)}
-                                                       placeholder="e.g. FAQ"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>FAQ Start Heading</label>
-                                                  <input
-                                                       value={faqStartheading}
-                                                       onChange={(e) => setFaqStartheading(e.target.value)}
-                                                       placeholder="e.g. All You"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>FAQ Mid Heading</label>
-                                                  <input
-                                                       value={faqMidheading}
-                                                       onChange={(e) => setFaqMidheading(e.target.value)}
-                                                       placeholder="e.g. Need"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5">
-                                                  <label className={labelClass}>FAQ End Heading</label>
-                                                  <input
-                                                       value={faqEndheading}
-                                                       onChange={(e) => setFaqEndheading(e.target.value)}
-                                                       placeholder="e.g. To Know"
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                             <div className="space-y-1.5 sm:col-span-2">
-                                                  <label className={labelClass}>FAQ Section Description</label>
-                                                  <textarea
-                                                       value={faqDescription}
-                                                       onChange={(e) => setFaqDescription(e.target.value)}
-                                                       placeholder="FAQ section description..."
-                                                       rows={2}
-                                                       className={inputClass}
-                                                  />
-                                             </div>
-                                        </div>
-
-                                        <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-1 mt-4">FAQ Q&A Items</p>
-                                        <div className="space-y-4">
-                                             {faqItems.map((item, index) => (
-                                                  <div key={index} className="p-4 bg-gray-50 rounded-xl border border-gray-200 relative space-y-3">
-                                                       <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                 setFaqItems(prev => prev.filter((_, i) => i !== index));
-                                                             }}
-                                                            className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center rounded-full bg-red-50 hover:bg-red-100 text-red-500 transition-colors cursor-pointer"
-                                                       >
-                                                            <HiOutlineTrash className="text-sm" />
-                                                       </button>
-                                                       <div className="space-y-1.5 pr-8">
-                                                            <label className={labelClass}>Question {index + 1}</label>
+                                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>Hero Start Heading (White)</label>
                                                             <input
-                                                                 value={item.ques}
-                                                                 onChange={(e) => {
-                                                                      const val = e.target.value;
-                                                                      setFaqItems(prev => prev.map((f, i) => i === index ? { ...f, ques: val } : f));
-                                                                 }}
-                                                                 placeholder="e.g. What is UI UX?"
+                                                                 value={heroStartHeading}
+                                                                 onChange={(e) => setHeroStartHeading(e.target.value)}
+                                                                 placeholder="Optional: Line 1 white heading"
                                                                  className={inputClass}
-                                                                 required
                                                             />
                                                        </div>
-                                                       <div className="space-y-1.5 pr-8">
-                                                            <label className={labelClass}>Answer {index + 1}</label>
-                                                            <textarea
-                                                                 value={item.ans}
-                                                                 onChange={(e) => {
-                                                                      const val = e.target.value;
-                                                                      setFaqItems(prev => prev.map((f, i) => i === index ? { ...f, ans: val } : f));
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>Hero Mid Heading (Yellow)</label>
+                                                            <input
+                                                                 value={heroMidHeading}
+                                                                 onChange={(e) => setHeroMidHeading(e.target.value)}
+                                                                 placeholder="Optional: Line 2 yellow heading"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>Hero Overview / Summary</label>
+                                                            <input
+                                                                 value={overview}
+                                                                 onChange={(e) => setOverview(e.target.value)}
+                                                                 placeholder="Brief summary under hero title"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>Hero Button Text</label>
+                                                            <input
+                                                                 value={buttonText}
+                                                                 onChange={(e) => setButtonText(e.target.value)}
+                                                                 placeholder="e.g. READ ARTICLE"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                  </div>
+
+                                                  <div className="space-y-1.5">
+                                                       <div className="flex items-center justify-between">
+                                                            <label className={labelClass}>Hero Right Graphic / Illustration</label>
+                                                            <span className="text-[10px] font-semibold text-gray-400">3D icon or article illustration</span>
+                                                       </div>
+                                                       <ImageUploader
+                                                            setImage={setBlogHeroImage}
+                                                            initialImage={typeof blogHeroImage === "string" ? blogHeroImage : (typeof editItem?.heroImage === "string" ? editItem.heroImage : null)}
+                                                       />
+                                                  </div>
+                                             </div>
+                                        </div>
+                                   )}
+
+                                   {/* 2. MEDIA & ARTICLE CONTENT */}
+                                   {(activeModalSection === "all" || activeModalSection === "content") && (
+                                        <div className="bg-white rounded-2xl border border-gray-200/80 p-5 sm:p-6 shadow-xs space-y-5">
+                                             <div className="flex items-center gap-2.5 border-b border-gray-100 pb-3">
+                                                  <span className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">
+                                                       <HiOutlinePhotograph className="w-4 h-4" />
+                                                  </span>
+                                                  <div>
+                                                       <h3 className="text-sm font-bold text-gray-900">Cover Image & Article Content</h3>
+                                                       <p className="text-[11px] text-gray-400">Recommended cover ratio 900 × 600 px (3:2) and full article body</p>
+                                                  </div>
+                                             </div>
+
+                                             <div className="grid grid-cols-1 gap-4">
+                                                  <div className="space-y-1.5">
+                                                       <div className="flex items-center justify-between">
+                                                            <label className={labelClass}>Cover Image</label>
+                                                            <span className="text-[10px] font-semibold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md">900 × 600 px (3:2)</span>
+                                                       </div>
+                                                       <ImageUploader setImage={setImage} initialImage={editItem?.image} />
+                                                  </div>
+                                                  <div className="space-y-1.5">
+                                                       <label className={labelClass}>Cover Image Alt Text</label>
+                                                       <input
+                                                            value={alt}
+                                                            onChange={(e) => setAlt(e.target.value)}
+                                                            placeholder="e.g. Person studying interface design mockup"
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                                  <div className="space-y-3 pt-3 border-t border-gray-100">
+                                                       <div className="flex flex-wrap items-center justify-between gap-2">
+                                                            <div>
+                                                                 <label className={labelClass}>Key Takeaways (Summary Box)</label>
+                                                                 <p className="text-[11px] text-gray-400">
+                                                                      Add 3–6 short bullet points shown after the blog introduction. Tip: Use &quot;Lead Title: details&quot; to auto-bold the lead-in.
+                                                                 </p>
+                                                            </div>
+                                                            <span className="text-[11px] font-semibold text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-100">
+                                                                 {keyTakeaways.filter((t) => String(t || "").trim()).length} / 6 Points
+                                                            </span>
+                                                       </div>
+
+                                                       <div className="space-y-2.5">
+                                                            {keyTakeaways.map((point, index) => (
+                                                                 <div key={index} className="flex items-start gap-2.5">
+                                                                      <span className="mt-2.5 text-xs font-bold text-gray-400 w-5 text-center shrink-0">
+                                                                           {index + 1}.
+                                                                      </span>
+                                                                      <textarea
+                                                                           value={point}
+                                                                           onChange={(e) => {
+                                                                                const val = e.target.value;
+                                                                                setKeyTakeaways((prev) => prev.map((item, i) => (i === index ? val : item)));
+                                                                           }}
+                                                                           placeholder="e.g. Clear visual hierarchy: Group related actions so learners scan faster."
+                                                                           rows={2}
+                                                                           className={inputClass}
+                                                                      />
+                                                                      <button
+                                                                           type="button"
+                                                                           onClick={() => setKeyTakeaways((prev) => prev.filter((_, i) => i !== index))}
+                                                                           className="mt-1.5 w-8 h-8 flex items-center justify-center rounded-xl bg-red-50 hover:bg-red-100 text-red-500 transition-colors cursor-pointer shrink-0"
+                                                                           title="Remove Takeaway"
+                                                                      >
+                                                                           <HiOutlineTrash className="w-4 h-4" />
+                                                                      </button>
+                                                                 </div>
+                                                            ))}
+
+                                                            {keyTakeaways.length < 6 ? (
+                                                                 <button
+                                                                      type="button"
+                                                                      onClick={() => setKeyTakeaways((prev) => [...prev, ""])}
+                                                                      className="w-full py-2.5 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 hover:text-orange-500 hover:border-orange-500 transition-all font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer bg-gray-50/50 hover:bg-white"
+                                                                 >
+                                                                      <HiOutlinePlus className="w-4 h-4" />
+                                                                      Add Key Takeaway Point
+                                                                 </button>
+                                                            ) : (
+                                                                 <p className="text-[11px] font-medium text-amber-600 bg-amber-50 px-3 py-2 rounded-xl border border-amber-200/80">
+                                                                      Maximum 6 Key Takeaways reached (recommended 3–6 bullet points).
+                                                                 </p>
+                                                            )}
+                                                       </div>
+                                                  </div>
+
+                                                  <div className="space-y-1.5 pt-3 border-t border-gray-100">
+                                                       <label className={labelClass}>Article Content</label>
+                                                       <div className="rounded-xl overflow-hidden border border-gray-200 bg-white">
+                                                            <Editor value={content} onChange={setContent} />
+                                                       </div>
+                                                  </div>
+                                             </div>
+                                        </div>
+                                   )}
+
+                                   {/* 3. AUTHOR & REVIEWED BY (Reviewed By directly below Author) */}
+                                   {(activeModalSection === "all" || activeModalSection === "author") && (
+                                        <div className="space-y-5">
+                                             {/* Author Information Card */}
+                                             <div className="bg-white rounded-2xl border border-gray-200/80 p-5 sm:p-6 shadow-xs space-y-4">
+                                                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                                                       <div className="flex items-center gap-2.5">
+                                                            <span className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">
+                                                                 <HiOutlineUser className="w-4 h-4" />
+                                                            </span>
+                                                            <div>
+                                                                 <h3 className="text-sm font-bold text-gray-900">Author Information</h3>
+                                                                 <p className="text-[11px] text-gray-400">Displayed in the Written By & About the Author section</p>
+                                                            </div>
+                                                       </div>
+                                                       <div className="flex items-center gap-2">
+                                                            {authorTemplates.length > 0 && (
+                                                                 <span className="text-[11px] text-orange-600 font-semibold bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-100">
+                                                                      {authorTemplates.length} Templates
+                                                                 </span>
+                                                            )}
+                                                            <button
+                                                                 type="button"
+                                                                 onClick={() => {
+                                                                      setShowModal(false);
+                                                                      setShowTemplatesModal(true);
                                                                  }}
-                                                                 placeholder="Answer content..."
+                                                                 className="text-[11px] font-bold text-orange-600 hover:text-orange-700 underline cursor-pointer"
+                                                            >
+                                                                 Manage Templates
+                                                            </button>
+                                                       </div>
+                                                  </div>
+
+                                                  <div className="bg-orange-50/50 p-3.5 rounded-xl border border-orange-200/70 space-y-2">
+                                                       <label className="text-[11px] font-bold text-orange-900 uppercase tracking-wider flex items-center gap-1.5">
+                                                            <HiOutlineSparkles className="w-3.5 h-3.5 text-orange-500" />
+                                                            Quick Fill from Author Template
+                                                       </label>
+                                                       <select
+                                                            value={selectedTemplateId}
+                                                            onChange={(e) => handleApplyTemplate(e.target.value)}
+                                                            className="w-full px-3.5 py-2 rounded-xl border border-orange-200 bg-white text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 cursor-pointer"
+                                                       >
+                                                            <option value="">-- Choose Author Template --</option>
+                                                            {authorTemplates.map((tpl) => (
+                                                                 <option key={tpl.id} value={tpl.id}>
+                                                                      {tpl.label || tpl.name} ({tpl.designation || 'Author'})
+                                                                 </option>
+                                                            ))}
+                                                       </select>
+                                                  </div>
+
+                                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>Author Name</label>
+                                                            <input
+                                                                 value={authorName}
+                                                                 onChange={(e) => setAuthorName(e.target.value)}
+                                                                 placeholder="e.g. Vipul Rajput"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>Author Designation</label>
+                                                            <input
+                                                                 value={authorDesignation}
+                                                                 onChange={(e) => setAuthorDesignation(e.target.value)}
+                                                                 placeholder="e.g. SEO & AEO Expert"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5 sm:col-span-2">
+                                                            <label className={labelClass}>Author Bio</label>
+                                                            <textarea
+                                                                 value={authorBio}
+                                                                 onChange={(e) => setAuthorBio(e.target.value)}
+                                                                 placeholder="Short bio about the author..."
+                                                                 rows={3}
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5 sm:col-span-2">
+                                                            <label className={labelClass}>Author Image</label>
+                                                            <ImageUploader setImage={setAuthorAvatar} initialImage={authorAvatar} />
+                                                       </div>
+                                                  </div>
+                                             </div>
+
+                                             {/* Reviewed By Information Card (Directly Below Author) */}
+                                             <div className="bg-white rounded-2xl border border-gray-200/80 p-5 sm:p-6 shadow-xs space-y-4">
+                                                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                                                       <div className="flex items-center gap-2.5">
+                                                            <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                                                 <HiOutlineShieldCheck className="w-4 h-4" />
+                                                            </span>
+                                                            <div>
+                                                                 <div className="flex items-center gap-2">
+                                                                      <h3 className="text-sm font-bold text-gray-900">Reviewed By Information</h3>
+                                                                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                                                           reviewerAssigned && reviewerName.trim()
+                                                                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                                                                : "bg-gray-100 text-gray-500 border-gray-200"
+                                                                      }`}>
+                                                                           {reviewerAssigned && reviewerName.trim() ? "Assigned" : "No Reviewer"}
+                                                                      </span>
+                                                                 </div>
+                                                                 <p className="text-[11px] text-gray-400">Assign an approved reviewer or leave unassigned to hide the card</p>
+                                                            </div>
+                                                       </div>
+                                                       <div className="flex items-center gap-2.5">
+                                                            <button
+                                                                 type="button"
+                                                                 onClick={() => {
+                                                                      setShowModal(false);
+                                                                      setShowReviewerTemplatesModal(true);
+                                                                 }}
+                                                                 className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 underline cursor-pointer"
+                                                            >
+                                                                 Manage Approved Reviewers
+                                                            </button>
+                                                            {reviewerAssigned && (
+                                                                 <button
+                                                                      type="button"
+                                                                      onClick={handleClearReviewer}
+                                                                      className="text-[11px] font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                                                                 >
+                                                                      Remove Reviewer
+                                                                 </button>
+                                                            )}
+                                                       </div>
+                                                  </div>
+
+                                                  <div className="bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200/70 space-y-2">
+                                                       <label className="text-[11px] font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
+                                                            <HiOutlineSparkles className="w-3.5 h-3.5 text-emerald-600" />
+                                                            Assign Approved Reviewer from Saved Profiles
+                                                       </label>
+                                                       <select
+                                                            value={selectedReviewerTemplateId}
+                                                            onChange={(e) => handleApplyReviewerTemplate(e.target.value)}
+                                                            className="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-white text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer"
+                                                       >
+                                                            <option value="">-- Select Approved Reviewer ({reviewerTemplates.length} saved) --</option>
+                                                            {reviewerTemplates.map((tpl) => (
+                                                                 <option key={tpl.id} value={tpl.id}>
+                                                                      {tpl.label || tpl.name}{tpl.designation ? ` (${tpl.designation})` : ""}
+                                                                 </option>
+                                                            ))}
+                                                       </select>
+                                                  </div>
+
+                                                  {!reviewerAssigned ? (
+                                                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-gray-50 border border-dashed border-gray-300">
+                                                            <p className="text-xs text-gray-500">
+                                                                 No reviewer assigned to this blog. The Reviewed By card will remain hidden on the blog page.
+                                                            </p>
+                                                            <button
+                                                                 type="button"
+                                                                 onClick={() => setReviewerAssigned(true)}
+                                                                 className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors cursor-pointer shrink-0"
+                                                            >
+                                                                 <HiOutlinePlus className="w-3.5 h-3.5" />
+                                                                 Assign Reviewer
+                                                            </button>
+                                                       </div>
+                                                  ) : (
+                                                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                            <div className="space-y-1.5">
+                                                                 <label className={labelClass}>Reviewer Name *</label>
+                                                                 <input
+                                                                      value={reviewerName}
+                                                                      onChange={(e) => setReviewerName(e.target.value)}
+                                                                      placeholder="Enter approved reviewer full name"
+                                                                      className={inputClass}
+                                                                 />
+                                                            </div>
+                                                            <div className="space-y-1.5">
+                                                                 <label className={labelClass}>Designation / Professional Role</label>
+                                                                 <input
+                                                                      value={reviewerDesignation}
+                                                                      onChange={(e) => setReviewerDesignation(e.target.value)}
+                                                                      placeholder="Enter approved designation or role"
+                                                                      className={inputClass}
+                                                                 />
+                                                            </div>
+                                                            <div className="space-y-1.5 sm:col-span-2">
+                                                                 <label className={labelClass}>Profile Link (Optional)</label>
+                                                                 <input
+                                                                      value={reviewerProfileLink}
+                                                                      onChange={(e) => setReviewerProfileLink(e.target.value)}
+                                                                      placeholder="https://..."
+                                                                      className={inputClass}
+                                                                 />
+                                                            </div>
+                                                            <div className="space-y-1.5 sm:col-span-2">
+                                                                 <label className={labelClass}>Short Professional Bio</label>
+                                                                 <textarea
+                                                                      value={reviewerBio}
+                                                                      onChange={(e) => setReviewerBio(e.target.value)}
+                                                                      placeholder="Enter approved short professional bio..."
+                                                                      rows={3}
+                                                                      className={inputClass}
+                                                                 />
+                                                            </div>
+                                                            <div className="space-y-1.5 sm:col-span-2">
+                                                                 <label className={labelClass}>Reviewer Profile Photo</label>
+                                                                 <ImageUploader setImage={setReviewerAvatar} initialImage={reviewerAvatar} />
+                                                            </div>
+                                                       </div>
+                                                  )}
+                                             </div>
+                                        </div>
+                                   )}
+
+
+
+
+
+
+
+
+                                   {/* 4. SEO, SCHEMAS & FAQS */}
+                                   {(activeModalSection === "all" || activeModalSection === "seo") && (
+                                        <div className="space-y-5">
+                                             {/* SEO & Schemas Card */}
+                                             <div className="bg-white rounded-2xl border border-gray-200/80 p-5 sm:p-6 shadow-xs space-y-5">
+                                                  <div className="flex items-center gap-2.5 border-b border-gray-100 pb-3">
+                                                       <span className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">
+                                                            <HiOutlineSearch className="w-4 h-4" />
+                                                       </span>
+                                                       <div>
+                                                            <h3 className="text-sm font-bold text-gray-900">SEO & Structured Data</h3>
+                                                            <p className="text-[11px] text-gray-400">Meta title, search snippet description, and JSON-LD schema scripts</p>
+                                                       </div>
+                                                  </div>
+
+                                                  <div className="space-y-4">
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>SEO Title</label>
+                                                            <input
+                                                                 value={seotitle}
+                                                                 onChange={(e) => setSeoTitle(e.target.value)}
+                                                                 placeholder="SEO Optimized Page Title"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>SEO Description</label>
+                                                            <textarea
+                                                                 value={seodescription}
+                                                                 onChange={(e) => setSeoDescription(e.target.value)}
+                                                                 placeholder="Optimize SEO description for search results snippet..."
                                                                  rows={2}
                                                                  className={inputClass}
-                                                                 required
                                                             />
                                                        </div>
                                                   </div>
-                                             ))}
 
-                                             <button
-                                                  type="button"
-                                                  onClick={() => {
-                                                       setFaqItems(prev => [...prev, { ques: "", ans: "" }]);
-                                                  }}
-                                                  className="w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 hover:text-orange-500 hover:border-orange-500 transition-all font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer bg-white"
-                                             >
-                                                  <HiOutlinePlus className="text-sm" />
-                                                  Add FAQ Item
-                                             </button>
+                                                  <div className="pt-3 border-t border-gray-100 space-y-3">
+                                                       <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">JSON-LD Schema Scripts</p>
+                                                       {schemas.map((schema, index) => (
+                                                            <div key={index} className="flex gap-2 items-start">
+                                                                 <textarea
+                                                                      value={schema}
+                                                                      onChange={e => {
+                                                                           const newSchemas = [...schemas];
+                                                                           newSchemas[index] = e.target.value;
+                                                                           setSchemas(newSchemas);
+                                                                      }}
+                                                                      placeholder='e.g. {"@context": "https://schema.org", "@type": "BlogPosting", ...}'
+                                                                      rows={2}
+                                                                      className={inputClass}
+                                                                 />
+                                                                 <button
+                                                                      type="button"
+                                                                      onClick={() => {
+                                                                           const newSchemas = schemas.filter((_, idx) => idx !== index);
+                                                                           setSchemas(newSchemas);
+                                                                      }}
+                                                                      className="px-2.5 py-2 bg-red-50 hover:bg-red-100 text-red-500 rounded-xl text-xs transition-colors cursor-pointer mt-0.5"
+                                                                 >
+                                                                      ✕
+                                                                 </button>
+                                                            </div>
+                                                       ))}
+                                                       <button
+                                                            type="button"
+                                                            onClick={() => setSchemas([...schemas, ''])}
+                                                            className="text-orange-600 hover:text-orange-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                                                       >
+                                                            <HiOutlinePlus className="w-3.5 h-3.5" />
+                                                            Add Schema Script
+                                                       </button>
+                                                  </div>
+                                             </div>
+
+                                             {/* FAQ Card */}
+                                             <div className="bg-white rounded-2xl border border-gray-200/80 p-5 sm:p-6 shadow-xs space-y-5">
+                                                  <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                                                       <div>
+                                                            <h3 className="text-sm font-bold text-gray-900">Frequently Asked Questions (FAQs)</h3>
+                                                            <p className="text-[11px] text-gray-400">Section headings and Q&A items rendered at the bottom of the blog</p>
+                                                       </div>
+                                                       <span className="text-[11px] font-semibold text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded-full">
+                                                            {faqItems.length} Item(s)
+                                                       </span>
+                                                  </div>
+
+                                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>FAQ Section Title</label>
+                                                            <input
+                                                                 value={faqTitle}
+                                                                 onChange={(e) => setFaqTitle(e.target.value)}
+                                                                 placeholder="e.g. FAQ"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>FAQ Start Heading</label>
+                                                            <input
+                                                                 value={faqStartheading}
+                                                                 onChange={(e) => setFaqStartheading(e.target.value)}
+                                                                 placeholder="e.g. All You"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>FAQ Mid Heading</label>
+                                                            <input
+                                                                 value={faqMidheading}
+                                                                 onChange={(e) => setFaqMidheading(e.target.value)}
+                                                                 placeholder="e.g. Need"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5">
+                                                            <label className={labelClass}>FAQ End Heading</label>
+                                                            <input
+                                                                 value={faqEndheading}
+                                                                 onChange={(e) => setFaqEndheading(e.target.value)}
+                                                                 placeholder="e.g. To Know"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5 sm:col-span-2">
+                                                            <label className={labelClass}>FAQ Section Description</label>
+                                                            <textarea
+                                                                 value={faqDescription}
+                                                                 onChange={(e) => setFaqDescription(e.target.value)}
+                                                                 placeholder="FAQ section description..."
+                                                                 rows={2}
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                  </div>
+
+                                                  <div className="pt-2 border-t border-gray-100 space-y-3">
+                                                       {faqItems.map((item, index) => (
+                                                            <div key={index} className="p-4 bg-gray-50 rounded-xl border border-gray-200/80 relative space-y-3">
+                                                                 <button
+                                                                      type="button"
+                                                                      onClick={() => {
+                                                                           setFaqItems(prev => prev.filter((_, i) => i !== index));
+                                                                      }}
+                                                                      className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-full bg-red-50 hover:bg-red-100 text-red-500 transition-colors cursor-pointer"
+                                                                 >
+                                                                      <HiOutlineTrash className="text-sm" />
+                                                                 </button>
+                                                                 <div className="space-y-1.5 pr-9">
+                                                                      <label className={labelClass}>Question {index + 1}</label>
+                                                                      <input
+                                                                           value={item.ques}
+                                                                           onChange={(e) => {
+                                                                                const val = e.target.value;
+                                                                                setFaqItems(prev => prev.map((f, i) => i === index ? { ...f, ques: val } : f));
+                                                                           }}
+                                                                           placeholder="e.g. What is UI UX?"
+                                                                           className={inputClass}
+                                                                           required
+                                                                      />
+                                                                 </div>
+                                                                 <div className="space-y-1.5 pr-9">
+                                                                      <label className={labelClass}>Answer {index + 1}</label>
+                                                                      <textarea
+                                                                           value={item.ans}
+                                                                           onChange={(e) => {
+                                                                                const val = e.target.value;
+                                                                                setFaqItems(prev => prev.map((f, i) => i === index ? { ...f, ans: val } : f));
+                                                                           }}
+                                                                           placeholder="Answer content..."
+                                                                           rows={2}
+                                                                           className={inputClass}
+                                                                           required
+                                                                      />
+                                                                 </div>
+                                                            </div>
+                                                       ))}
+
+                                                       <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                 setFaqItems(prev => [...prev, { ques: "", ans: "" }]);
+                                                            }}
+                                                            className="w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 hover:text-orange-500 hover:border-orange-500 transition-all font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer bg-white"
+                                                       >
+                                                            <HiOutlinePlus className="text-sm" />
+                                                            Add FAQ Item
+                                                       </button>
+                                                  </div>
+                                             </div>
                                         </div>
-                                   </div>
+                                   )}
+
                               </div>
 
                               {/* Modal Footer */}
-                              <div className="flex items-center justify-end gap-3 px-7 py-5 border-t border-gray-100 bg-white sticky bottom-0 rounded-b-2xl">
-                                   <button
-                                        onClick={() => setShowModal(false)}
-                                        className="px-5 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer"
-                                   >
-                                        Cancel
-                                   </button>
-                                   <button
-                                        onClick={saveBlog}
-                                        disabled={uploading || !title}
-                                        className={`px-6 py-2.5 text-sm font-semibold text-white rounded-xl shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex items-center gap-2 ${
-                                             uploading || !title
-                                                  ? "bg-gray-300 text-gray-500 cursor-not-allowed shadow-none"
-                                                  : "bg-orange-500 hover:bg-orange-600 shadow-orange-200"
-                                        }`}
-                                   >
-                                        {uploading ? (
-                                             <>
-                                                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                                                  <span>{isImageFile(authorAvatar) ? "Uploading author image..." : "Saving..."}</span>
-                                             </>
-                                        ) : (
-                                             <span>{editItem ? "Save Changes" : "Publish Blog"}</span>
-                                        )}
-                                   </button>
+                              <div className="flex items-center justify-between gap-3 px-6 sm:px-7 py-4 border-t border-gray-200/80 bg-white shrink-0">
+                                   <span className="text-[11px] text-gray-400 hidden sm:inline">
+                                        {title ? "Ready to save changes" : "Enter a Blog Title to enable saving"}
+                                   </span>
+                                   <div className="flex items-center gap-3 ml-auto">
+                                        <button
+                                             type="button"
+                                             onClick={() => setShowModal(false)}
+                                             className="px-5 py-2.5 text-sm font-semibold text-gray-600 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer"
+                                        >
+                                             Cancel
+                                        </button>
+                                        <button
+                                             type="button"
+                                             onClick={saveBlog}
+                                             disabled={uploading || !title}
+                                             className={`px-6 py-2.5 text-sm font-semibold text-white rounded-xl shadow-md transition-all duration-200 cursor-pointer flex items-center gap-2 ${
+                                                  uploading || !title
+                                                       ? "bg-gray-300 text-gray-500 cursor-not-allowed shadow-none"
+                                                       : "bg-orange-500 hover:bg-orange-600 shadow-orange-200 hover:-translate-y-0.5"
+                                             }`}
+                                        >
+                                             {uploading ? (
+                                                  <>
+                                                       <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                                       <span>{isImageFile(authorAvatar) || isImageFile(reviewerAvatar) ? "Uploading images..." : "Saving..."}</span>
+                                                  </>
+                                             ) : (
+                                                  <span>{editItem ? "Save Changes" : "Publish Blog"}</span>
+                                             )}
+                                        </button>
+                                   </div>
                               </div>
                          </div>
                     </div>
@@ -1769,14 +1991,6 @@ export default function Blogs() {
                                         <div className="flex items-center gap-2">
                                              <button
                                                   type="button"
-                                                  onClick={handleResetDefaultReviewerTpls}
-                                                  disabled={savingReviewerTemplates}
-                                                  className="text-xs font-semibold text-gray-600 hover:text-gray-900 bg-white border border-gray-200 px-3 py-2 rounded-xl transition-all cursor-pointer shadow-xs hover:bg-gray-50"
-                                             >
-                                                  Reset Defaults
-                                             </button>
-                                             <button
-                                                  type="button"
                                                   onClick={handleOpenCreateReviewerTpl}
                                                   className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all cursor-pointer shadow-xs"
                                              >
@@ -1809,7 +2023,7 @@ export default function Blogs() {
                                                        <input
                                                             value={reviewerTplLabel}
                                                             onChange={(e) => setReviewerTplLabel(e.target.value)}
-                                                            placeholder="e.g. CA Sandesh C H - Faculty"
+                                                            placeholder="e.g. Full Name - Role"
                                                             className={inputClass}
                                                             required
                                                        />
@@ -1819,7 +2033,7 @@ export default function Blogs() {
                                                        <input
                                                             value={reviewerTplName}
                                                             onChange={(e) => setReviewerTplName(e.target.value)}
-                                                            placeholder="e.g. CA Sandesh C H"
+                                                            placeholder="Enter approved reviewer full name"
                                                             className={inputClass}
                                                             required
                                                        />
@@ -1829,7 +2043,16 @@ export default function Blogs() {
                                                        <input
                                                             value={reviewerTplDesignation}
                                                             onChange={(e) => setReviewerTplDesignation(e.target.value)}
-                                                            placeholder="e.g. Faculty of ArivuPro"
+                                                            placeholder="Enter approved role / designation"
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                                  <div className="space-y-1.5 sm:col-span-2">
+                                                       <label className={labelClass}>Profile Link (Optional)</label>
+                                                       <input
+                                                            value={reviewerTplProfileLink}
+                                                            onChange={(e) => setReviewerTplProfileLink(e.target.value)}
+                                                            placeholder="e.g. https://www.linkedin.com/in/username"
                                                             className={inputClass}
                                                        />
                                                   </div>
