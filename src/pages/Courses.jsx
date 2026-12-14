@@ -108,18 +108,6 @@ export default function Courses() {
       const [hiringPartnersSubtitle, setHiringPartnersSubtitle] = useState("");
       const [hiringPartnersItems, setHiringPartnersItems] = useState([]);
 
-      // Choose Your Learning Section States
-      const [chooseLearningTitle, setChooseLearningTitle] = useState("");
-      const [chooseLearningSubtitle, setChooseLearningSubtitle] = useState("");
-      const [chooseEmiBannerTitle, setChooseEmiBannerTitle] = useState("");
-      const [chooseEmiBannerSubtitle, setChooseEmiBannerSubtitle] = useState("");
-      const [chooseEmiPoints, setChooseEmiPoints] = useState([]);
-      const [chooseScholarshipDiscount, setChooseScholarshipDiscount] = useState("");
-      const [chooseScholarshipMeritTitle, setChooseScholarshipMeritTitle] = useState("");
-      const [chooseScholarshipMeritSubtitle, setChooseScholarshipMeritSubtitle] = useState("");
-      const [chooseScholarshipPoints, setChooseScholarshipPoints] = useState([]);
-      const [chooseBatchItems, setChooseBatchItems] = useState([]);
-
       // Why Choose Us Section States
       const [whyChooseUsTitle, setWhyChooseUsTitle] = useState("");
       const [whyChooseUsSubtitle, setWhyChooseUsSubtitle] = useState("");
@@ -557,16 +545,6 @@ export default function Courses() {
             setHiringPartnersTitle("");
             setHiringPartnersSubtitle("");
             setHiringPartnersItems([]);
-            setChooseLearningTitle("");
-            setChooseLearningSubtitle("");
-            setChooseEmiBannerTitle("");
-            setChooseEmiBannerSubtitle("");
-            setChooseEmiPoints([]);
-            setChooseScholarshipDiscount("");
-            setChooseScholarshipMeritTitle("");
-            setChooseScholarshipMeritSubtitle("");
-            setChooseScholarshipPoints([]);
-            setChooseBatchItems([]);
              setWhyChooseUsTitle("");
              setWhyChooseUsSubtitle("");
              setWhyChooseUsItems([]);
@@ -645,16 +623,6 @@ export default function Courses() {
             setHiringPartnersTitle(course.hiringPartners?.title || "");
             setHiringPartnersSubtitle(course.hiringPartners?.subtitle || "");
             setHiringPartnersItems(Array.isArray(course.hiringPartners?.items) ? course.hiringPartners.items : []);
-            setChooseLearningTitle(course.chooseLearning?.title || "");
-            setChooseLearningSubtitle(course.chooseLearning?.subtitle || "");
-            setChooseEmiBannerTitle(course.chooseLearning?.emi?.bannerTitle || "");
-            setChooseEmiBannerSubtitle(course.chooseLearning?.emi?.bannerSubtitle || "");
-            setChooseEmiPoints(Array.isArray(course.chooseLearning?.emi?.points) ? course.chooseLearning.emi.points : []);
-            setChooseScholarshipDiscount(course.chooseLearning?.scholarship?.discountAmount || "");
-            setChooseScholarshipMeritTitle(course.chooseLearning?.scholarship?.meritTitle || "");
-            setChooseScholarshipMeritSubtitle(course.chooseLearning?.scholarship?.meritSubtitle || "");
-            setChooseScholarshipPoints(Array.isArray(course.chooseLearning?.scholarship?.points) ? course.chooseLearning.scholarship.points : []);
-            setChooseBatchItems(Array.isArray(course.chooseLearning?.batches?.items) ? course.chooseLearning.batches.items : []);
              setWhyChooseUsTitle(course.whyChooseUs?.title || "");
              setWhyChooseUsSubtitle(course.whyChooseUs?.subtitle || "");
              setWhyChooseUsItems(Array.isArray(course.whyChooseUs?.items) ? course.whyChooseUs.items : []);
@@ -876,18 +844,6 @@ export default function Courses() {
              setHiringPartnersItems(prev => prev.map((item, idx) => idx === pIdx ? { ...item, [key]: value } : item));
         };
 
-        const addEmiPoint = () => setChooseEmiPoints(prev => [...prev, ""]);
-        const removeEmiPoint = (pIdx) => setChooseEmiPoints(prev => prev.filter((_, idx) => idx !== pIdx));
-        const updateEmiPointField = (pIdx, val) => setChooseEmiPoints(prev => prev.map((item, idx) => idx === pIdx ? val : item));
-
-        const addScholarshipPoint = () => setChooseScholarshipPoints(prev => [...prev, ""]);
-        const removeScholarshipPoint = (pIdx) => setChooseScholarshipPoints(prev => prev.filter((_, idx) => idx !== pIdx));
-        const updateScholarshipPointField = (pIdx, val) => setChooseScholarshipPoints(prev => prev.map((item, idx) => idx === pIdx ? val : item));
-
-        const addBatchItem = () => setChooseBatchItems(prev => [...prev, { dayDate: `0${prev.length + 1}`, month: "JUN", title: "", time: "", status: "Upcoming" }]);
-        const removeBatchItem = (bIdx) => setChooseBatchItems(prev => prev.filter((_, idx) => idx !== bIdx));
-        const updateBatchItemField = (bIdx, key, value) => setChooseBatchItems(prev => prev.map((item, idx) => idx === bIdx ? { ...item, [key]: value } : item));
-
        const saveCourse = async () => {
             setUploading(true);
             try {
@@ -959,39 +915,7 @@ export default function Courses() {
                                 image: (item.image && item.image instanceof File) ? "" : (item.image || "")
                            }))
                       },
-                      chooseLearning: {
-                           title: chooseLearningTitle || "Choose Your Learning",
-                           subtitle: chooseLearningSubtitle || "Explore our flexible execution paths mapped to different career commitments, learning schedules, and experience levels.",
-                           emi: {
-                                title: "EMI OPTION",
-                                subtitle: "Pay in easy installments",
-                                bannerTitle: chooseEmiBannerTitle || "No Cost EMI available",
-                                bannerSubtitle: chooseEmiBannerSubtitle || "Starting from ₹1,667/month",
-                                points: chooseEmiPoints.filter(p => p && p.trim())
-                           },
-                           scholarship: {
-                                title: "SCHOLARSHIP",
-                                subtitle: "Learn more, pay less",
-                                discountAmount: chooseScholarshipDiscount || "30%",
-                                discountLabel: "GET UP TO",
-                                discountText: "OFF",
-                                discountSubtext: "on course fees",
-                                meritTitle: chooseScholarshipMeritTitle || "Merit Scholarship",
-                                meritSubtitle: chooseScholarshipMeritSubtitle || "For eligible candidates",
-                                points: chooseScholarshipPoints.filter(p => p && p.trim())
-                           },
-                           batches: {
-                                title: "COMING BATCHES",
-                                subtitle: "Join a batch that suits you",
-                                items: chooseBatchItems.map((b, idx) => ({
-                                     dayDate: b.dayDate || `0${idx + 1}`,
-                                     month: b.month || "JUN",
-                                     title: b.title || "",
-                                     time: b.time || "",
-                                     status: b.status || "Upcoming"
-                                }))
-                           }
-                      },
+                      ...(editItem?.chooseLearning ? { chooseLearning: editItem.chooseLearning } : {}),
                       whyChooseUs: {
                            title: whyChooseUsTitle || "Why Choose Us?",
                            subtitle: whyChooseUsSubtitle || "Real stories from learners who achieved career growth with our SAP courses.",
@@ -2495,160 +2419,6 @@ export default function Courses() {
                                                        </p>
                                                   )}
                                              </div>
-                                        </div>
-                                   </div>
-
-                                   {/* Choose Your Learning Section Config */}
-                                   <div className="space-y-4 bg-sky-50/50 p-4 sm:p-5 rounded-2xl border border-sky-200/70 text-left mt-4">
-                                        <div className="border-b border-sky-200/60 pb-3">
-                                             <p className="text-xs font-bold text-gray-900 uppercase tracking-wider font-sans flex items-center gap-2">
-                                                  <span className="text-sky-600 text-sm">🎓</span> Choose Your Learning Section
-                                             </p>
-                                             <p className="text-[11px] text-gray-500 mt-0.5">
-                                                  Manage EMI Options, Scholarship offers, and Upcoming Batches schedules.
-                                             </p>
-                                        </div>
-
-                                        <div className="space-y-4">
-                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                  <div className="space-y-1">
-                                                       <label className={labelClass}>Section Title</label>
-                                                       <input
-                                                            value={chooseLearningTitle}
-                                                            onChange={(e) => setChooseLearningTitle(e.target.value)}
-                                                            placeholder="e.g. Choose Your Learning"
-                                                            className={inputClass}
-                                                       />
-                                                  </div>
-                                                  <div className="space-y-1">
-                                                       <label className={labelClass}>Section Subtitle</label>
-                                                       <input
-                                                            value={chooseLearningSubtitle}
-                                                            onChange={(e) => setChooseLearningSubtitle(e.target.value)}
-                                                            placeholder="e.g. Explore our flexible execution paths..."
-                                                            className={inputClass}
-                                                       />
-                                                  </div>
-                                             </div>
-
-                                             {/* EMI Option Settings */}
-                                             <div className="bg-white p-4 rounded-xl border border-gray-200 space-y-3">
-                                                  <p className="text-xs font-bold text-blue-700 uppercase tracking-wider">Card 1: EMI Option Box</p>
-                                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                       <div className="space-y-1">
-                                                            <label className="text-[11px] font-bold text-gray-500">EMI Banner Title</label>
-                                                            <input
-                                                                 value={chooseEmiBannerTitle}
-                                                                 onChange={(e) => setChooseEmiBannerTitle(e.target.value)}
-                                                                 placeholder="e.g. No Cost EMI available"
-                                                                 className="w-full h-9 px-3 border border-gray-300 rounded-lg text-xs"
-                                                            />
-                                                       </div>
-                                                       <div className="space-y-1">
-                                                            <label className="text-[11px] font-bold text-gray-500">EMI Subtext / Price</label>
-                                                            <input
-                                                                 value={chooseEmiBannerSubtitle}
-                                                                 onChange={(e) => setChooseEmiBannerSubtitle(e.target.value)}
-                                                                 placeholder="e.g. Starting from ₹1,667/month"
-                                                                 className="w-full h-9 px-3 border border-gray-300 rounded-lg text-xs"
-                                                            />
-                                                       </div>
-                                                  </div>
-                                             </div>
-
-                                             {/* Scholarship Settings */}
-                                             <div className="bg-white p-4 rounded-xl border border-gray-200 space-y-3">
-                                                  <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Card 2: Scholarship Offer Box</p>
-                                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                                       <div className="space-y-1">
-                                                            <label className="text-[11px] font-bold text-gray-500">Discount Amount</label>
-                                                            <input
-                                                                 value={chooseScholarshipDiscount}
-                                                                 onChange={(e) => setChooseScholarshipDiscount(e.target.value)}
-                                                                 placeholder="e.g. 30%"
-                                                                 className="w-full h-9 px-3 border border-gray-300 rounded-lg text-xs font-bold"
-                                                            />
-                                                       </div>
-                                                       <div className="space-y-1">
-                                                            <label className="text-[11px] font-bold text-gray-500">Merit Scholarship Title</label>
-                                                            <input
-                                                                 value={chooseScholarshipMeritTitle}
-                                                                 onChange={(e) => setChooseScholarshipMeritTitle(e.target.value)}
-                                                                 placeholder="e.g. Merit Scholarship"
-                                                                 className="w-full h-9 px-3 border border-gray-300 rounded-lg text-xs"
-                                                            />
-                                                       </div>
-                                                       <div className="space-y-1">
-                                                            <label className="text-[11px] font-bold text-gray-500">Merit Subtext</label>
-                                                            <input
-                                                                 value={chooseScholarshipMeritSubtitle}
-                                                                 onChange={(e) => setChooseScholarshipMeritSubtitle(e.target.value)}
-                                                                 placeholder="e.g. For eligible candidates"
-                                                                 className="w-full h-9 px-3 border border-gray-300 rounded-lg text-xs"
-                                                            />
-                                                       </div>
-                                                  </div>
-                                             </div>
-
-                                             {/* Upcoming Batches List Settings */}
-                                             <div className="bg-white p-4 rounded-xl border border-gray-200 space-y-3">
-                                                  <div className="flex items-center justify-between">
-                                                       <p className="text-xs font-bold text-purple-700 uppercase tracking-wider">Card 3: Upcoming Batches Schedule</p>
-                                                       <button
-                                                            type="button"
-                                                            onClick={addBatchItem}
-                                                            className="bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-bold px-2.5 py-1 rounded-lg border border-purple-300 cursor-pointer"
-                                                       >
-                                                            + Add Batch Row
-                                                       </button>
-                                                  </div>
-
-                                                  <div className="space-y-2">
-                                                       {chooseBatchItems.map((batch, bIdx) => (
-                                                            <div key={bIdx} className="grid grid-cols-1 sm:grid-cols-5 gap-2 bg-gray-50 p-2.5 rounded-lg border border-gray-200 relative">
-                                                                 <input
-                                                                      value={batch.dayDate || ""}
-                                                                      onChange={(e) => updateBatchItemField(bIdx, "dayDate", e.target.value)}
-                                                                      placeholder="01"
-                                                                      className="h-8 px-2 border border-gray-300 rounded text-xs font-bold text-center"
-                                                                 />
-                                                                 <input
-                                                                      value={batch.month || ""}
-                                                                      onChange={(e) => updateBatchItemField(bIdx, "month", e.target.value)}
-                                                                      placeholder="JUN"
-                                                                      className="h-8 px-2 border border-gray-300 rounded text-xs uppercase font-bold text-center"
-                                                                 />
-                                                                 <input
-                                                                      value={batch.title || ""}
-                                                                      onChange={(e) => updateBatchItemField(bIdx, "title", e.target.value)}
-                                                                      placeholder="Weekend Batch"
-                                                                      className="h-8 px-2 border border-gray-300 rounded text-xs font-semibold sm:col-span-2"
-                                                                 />
-                                                                 <div className="flex items-center gap-1">
-                                                                      <input
-                                                                           value={batch.time || ""}
-                                                                           onChange={(e) => updateBatchItemField(bIdx, "time", e.target.value)}
-                                                                           placeholder="Sat - Sun • 10:00 AM"
-                                                                           className="h-8 px-2 border border-gray-300 rounded text-xs flex-1"
-                                                                      />
-                                                                      <button
-                                                                           type="button"
-                                                                           onClick={() => removeBatchItem(bIdx)}
-                                                                           className="text-red-500 font-bold px-1 text-xs cursor-pointer"
-                                                                      >
-                                                                           ✕
-                                                                      </button>
-                                                                 </div>
-                                                            </div>
-                                                       ))}
-                                                       {chooseBatchItems.length === 0 && (
-                                                            <p className="text-xs text-gray-400 text-center py-2 bg-gray-50 rounded-lg border border-dashed border-gray-200">
-                                                                 No custom batch rows added yet. Default batches (01 JUN, 08 JUN, 15 JUN) will be displayed. Click "+ Add Batch Row" to customize.
-                                                            </p>
-                                                       )}
-                                                  </div>
-                                             </div>
-
                                         </div>
                                    </div>
 

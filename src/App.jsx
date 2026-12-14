@@ -21,6 +21,7 @@ import LoginSettings from "./pages/LoginSettings"
 // import UsersManager from "./pages/UsersManager"
 // import WhatsAppLeads from "./pages/WhatsAppLeads"
 import LiveMeetings from "./pages/LiveMeetings"
+import LmsManager from "./pages/LmsManager"
 
 import AdminLayout from "./components/AdminLayout"
 
@@ -43,6 +44,7 @@ const App = () => {
         {/* <Route path='/users' element={protectedPage(<UsersManager />)} /> */}
         <Route path='/blogs' element={protectedPage(<Blogs />)} />
         <Route path='/courses' element={protectedPage(<Courses />)} />
+        <Route path='/lms' element={protectedPage(<LmsManager />)} />
         <Route path='/location' element={protectedPage(<Locations />)} />
         <Route path='/site-meta' element={protectedPage(<PageSEOManager />)} />
         <Route path='/faq' element={protectedPage(<FaqManager />)} />

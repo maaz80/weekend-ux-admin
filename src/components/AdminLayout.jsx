@@ -19,7 +19,8 @@ import {
      HiOutlineLockClosed,
      HiOutlineUserGroup,
      HiOutlineChatAlt2,
-     HiOutlineVideoCamera
+     HiOutlineVideoCamera,
+     HiOutlineCollection
 } from "react-icons/hi";
 import { getAdminToken } from "../utils/auth";
 
@@ -29,6 +30,7 @@ const navigationItems = [
      // { name: "WhatsApp Leads", path: "/whatsapp-leads", icon: HiOutlineChatAlt2 },
      // { name: "User Access", path: "/users", icon: HiOutlineUserGroup },
      { name: "Courses", path: "/courses", icon: HiOutlineAcademicCap },
+     { name: "LMS", path: "/lms", icon: HiOutlineCollection },
      { name: "Blogs", path: "/blogs", icon: HiOutlineBookOpen },
      { name: "Locations", path: "/location", icon: HiOutlineLocationMarker },
      { name: "FAQ Manager", path: "/faq", icon: HiOutlineQuestionMarkCircle },
