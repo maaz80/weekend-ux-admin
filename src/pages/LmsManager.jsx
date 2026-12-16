@@ -5,16 +5,18 @@ import { getAdminToken } from "../utils/auth";
 import { useToast } from "../context/ToastContext";
 import {
      HiOutlineAcademicCap,
-     HiOutlineChatAlt2,
+     HiOutlineArrowLeft,
+     HiOutlineArrowRight,
+     HiOutlineCloudUpload,
+     HiOutlineInformationCircle,
      HiOutlineLockClosed,
      HiOutlinePencil,
+     HiOutlinePhotograph,
      HiOutlinePlay,
      HiOutlinePlus,
      HiOutlineTrash,
      HiOutlineUsers,
      HiOutlineX,
-     HiOutlineBookmark,
-     HiOutlineEye,
      HiOutlineEyeOff,
 } from "react-icons/hi";
 
@@ -34,8 +36,6 @@ const extractYouTubeId = (rawUrl = "") => {
      return "";
 };
 
-const CATEGORIES = ["Announcements", "Queries", "Wins!", "LIVE Calls", "Updates", "Resources"];
-
 export default function LmsManager() {
      const { showToast } = useToast();
      const [activeTab, setActiveTab] = useState("courses");
@@ -43,8 +43,19 @@ export default function LmsManager() {
      const [saving, setSaving] = useState(false);
 
      const [courses, setCourses] = useState([]);
-     const [posts, setPosts] = useState([]);
      const [stats, setStats] = useState({ totalUsers: 0, totalCourses: 0, totalLessons: 0, totalPosts: 0 });
+
+     // About section state
+     const [aboutTitle, setAboutTitle] = useState("Weekend UX Hub");
+     const [aboutTagline, setAboutTagline] = useState("Making UI/UX Learning Simple");
+     const [aboutAccessLabel, setAboutAccessLabel] = useState("Private");
+     const [aboutPriceLabel, setAboutPriceLabel] = useState("Included with Course");
+     const [aboutOwnerName, setAboutOwnerName] = useState("Weekend UX Team");
+     const [aboutGalleryImages, setAboutGalleryImages] = useState([]);
+     const [aboutDescription, setAboutDescription] = useState("");
+     const [aboutImageUrlInput, setAboutImageUrlInput] = useState("");
+     const [uploadingAboutImage, setUploadingAboutImage] = useState(false);
+     const [savingAbout, setSavingAbout] = useState(false);
 
      // Course modal state
      const [showCourseModal, setShowCourseModal] = useState(false);
@@ -69,32 +80,35 @@ export default function LmsManager() {
      const [lessonDescription, setLessonDescription] = useState("");
      const [lessonOrder, setLessonOrder] = useState(0);
 
-     // Community post modal state
-     const [showPostModal, setShowPostModal] = useState(false);
-     const [postTitle, setPostTitle] = useState("");
-     const [postContent, setPostContent] = useState("");
-     const [postCategory, setPostCategory] = useState("Announcements");
-     const [postAuthorName, setPostAuthorName] = useState("Weekend UX Team");
-     const [postPinned, setPostPinned] = useState(true);
-
      const selectedCourse = courses.find((c) => c._id === selectedCourseId) || null;
+
+     const applyAboutData = (about) => {
+          if (!about) return;
+          setAboutTitle(about.title || "Weekend UX Hub");
+          setAboutTagline(about.tagline || "Making UI/UX Learning Simple");
+          setAboutAccessLabel(about.accessLabel || "Private");
+          setAboutPriceLabel(about.priceLabel || "Included with Course");
+          setAboutOwnerName(about.ownerName || "Weekend UX Team");
+          setAboutGalleryImages(Array.isArray(about.galleryImages) ? about.galleryImages : []);
+          setAboutDescription(about.description || "");
+     };
 
      const fetchData = useCallback(async (showSpinner = true) => {
           if (showSpinner) setLoading(true);
           try {
                const headers = { Authorization: `Bearer ${getAdminToken()}` };
-               const [coursesRes, postsRes] = await Promise.all([
+               const [coursesRes, aboutRes] = await Promise.all([
                     fetch(`${API}/admin/lms/courses`, { headers }),
-                    fetch(`${API}/admin/lms/posts`, { headers }),
+                    fetch(`${API}/admin/lms/about`, { headers }),
                ]);
                if (coursesRes.ok) {
                     const data = await coursesRes.json();
                     setCourses(data.courses || []);
                     if (data.stats) setStats(data.stats);
                }
-               if (postsRes.ok) {
-                    const data = await postsRes.json();
-                    setPosts(data.posts || []);
+               if (aboutRes.ok) {
+                    const data = await aboutRes.json();
+                    if (data.about) applyAboutData(data.about);
                }
           } catch (err) {
                console.error("Failed to fetch LMS admin data:", err);
@@ -109,9 +123,9 @@ export default function LmsManager() {
           const headers = { Authorization: `Bearer ${getAdminToken()}` };
           Promise.all([
                fetch(`${API}/admin/lms/courses`, { headers }),
-               fetch(`${API}/admin/lms/posts`, { headers }),
+               fetch(`${API}/admin/lms/about`, { headers }),
           ])
-               .then(async ([coursesRes, postsRes]) => {
+               .then(async ([coursesRes, aboutRes]) => {
                     if (!active) return;
                     if (coursesRes.ok) {
                          const data = await coursesRes.json();
@@ -119,10 +133,10 @@ export default function LmsManager() {
                          setCourses(data.courses || []);
                          if (data.stats) setStats(data.stats);
                     }
-                    if (postsRes.ok) {
-                         const data = await postsRes.json();
+                    if (aboutRes.ok) {
+                         const data = await aboutRes.json();
                          if (!active) return;
-                         setPosts(data.posts || []);
+                         if (data.about) applyAboutData(data.about);
                     }
                })
                .catch((err) => {
@@ -311,60 +325,84 @@ export default function LmsManager() {
           }
      };
 
-     // --- Community moderation handlers ---
-     const handleCreateAdminPost = async (e) => {
-          e.preventDefault();
-          if (!postTitle.trim() || !postContent.trim()) {
-               showToast("Post title and content are required", "error");
+     // --- About Section handlers ---
+     const handleAboutImageUpload = async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          setUploadingAboutImage(true);
+          try {
+               const formData = new FormData();
+               formData.append("image", file);
+               const res = await fetch(`${API}/admin/lms/about/upload-image`, {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${getAdminToken()}` },
+                    body: formData,
+               });
+               const data = await res.json();
+               if (!res.ok || !data.url) throw new Error(data.error || "Image upload failed");
+               setAboutGalleryImages((prev) => [...prev, data.url]);
+               showToast("Gallery image uploaded", "success");
+          } catch (err) {
+               showToast(err.message || "Failed to upload image", "error");
+          } finally {
+               setUploadingAboutImage(false);
+               e.target.value = "";
+          }
+     };
+
+     const handleAddAboutImageUrl = () => {
+          const url = aboutImageUrlInput.trim();
+          if (!url) return;
+          setAboutGalleryImages((prev) => [...prev, url]);
+          setAboutImageUrlInput("");
+     };
+
+     const handleMoveAboutImage = (idx, dir) => {
+          setAboutGalleryImages((prev) => {
+               const next = [...prev];
+               const targetIdx = idx + dir;
+               if (targetIdx < 0 || targetIdx >= next.length) return prev;
+               [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+               return next;
+          });
+     };
+
+     const handleRemoveAboutImage = (idx) => {
+          setAboutGalleryImages((prev) => prev.filter((_, i) => i !== idx));
+     };
+
+     const handleSaveAbout = async (e) => {
+          if (e) e.preventDefault();
+          if (!aboutTitle.trim()) {
+               showToast("About title is required", "error");
                return;
           }
-          setSaving(true);
+          setSavingAbout(true);
           try {
-               const res = await fetch(`${API}/admin/lms/posts`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
+               const res = await fetch(`${API}/admin/lms/about`, {
+                    method: "PUT",
+                    headers: {
+                         "Content-Type": "application/json",
+                         Authorization: `Bearer ${getAdminToken()}`,
+                    },
                     body: JSON.stringify({
-                         title: postTitle.trim(),
-                         content: postContent.trim(),
-                         category: postCategory,
-                         authorName: postAuthorName.trim() || "Weekend UX Team",
-                         isPinned: postPinned,
+                         title: aboutTitle.trim(),
+                         tagline: aboutTagline.trim(),
+                         accessLabel: aboutAccessLabel.trim(),
+                         priceLabel: aboutPriceLabel.trim(),
+                         ownerName: aboutOwnerName.trim(),
+                         galleryImages: aboutGalleryImages,
+                         description: aboutDescription.trim(),
                     }),
                });
                const data = await res.json();
-               if (!res.ok) throw new Error(data.error || "Failed to create post");
-
-               showToast("Community post published", "success");
-               setShowPostModal(false);
-               setPostTitle("");
-               setPostContent("");
-               await fetchData();
+               if (!res.ok) throw new Error(data.error || "Failed to save About section");
+               if (data.about) applyAboutData(data.about);
+               showToast("LMS About section saved", "success");
           } catch (err) {
-               showToast(err.message || "Failed to create post", "error");
+               showToast(err.message || "Failed to save About section", "error");
           } finally {
-               setSaving(false);
-          }
-     };
-
-     const handleTogglePin = async (postId) => {
-          try {
-               const res = await fetch(`${API}/admin/lms/posts/${postId}/pin`, { method: "PATCH" });
-               if (!res.ok) throw new Error("Failed to toggle pin");
-               await fetchData();
-          } catch (err) {
-               showToast(err.message, "error");
-          }
-     };
-
-     const handleDeletePost = async (postId) => {
-          if (!window.confirm("Delete this community post?")) return;
-          try {
-               const res = await fetch(`${API}/admin/lms/posts/${postId}`, { method: "DELETE" });
-               if (!res.ok) throw new Error("Failed to delete post");
-               showToast("Post deleted", "success");
-               await fetchData();
-          } catch (err) {
-               showToast(err.message, "error");
+               setSavingAbout(false);
           }
      };
 
@@ -377,9 +415,9 @@ export default function LmsManager() {
                {/* Header */}
                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-xs">
                     <div>
-                         <h1 className="text-2xl font-bold text-gray-900">LMS & Community Manager</h1>
+                         <h1 className="text-2xl font-bold text-gray-900">LMS &amp; About Manager</h1>
                          <p className="text-sm text-gray-500 mt-1">
-                              Manage free YouTube video courses, lesson order &amp; thumbnails, and LMS community announcements.
+                              Manage free YouTube video courses, lesson order &amp; thumbnails, and the LMS About showcase shown to students.
                          </p>
                     </div>
                     <div className="flex items-center gap-2.5">
@@ -393,11 +431,12 @@ export default function LmsManager() {
                               </button>
                          ) : (
                               <button
-                                   onClick={() => setShowPostModal(true)}
-                                   className="inline-flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition cursor-pointer"
+                                   type="button"
+                                   onClick={handleSaveAbout}
+                                   disabled={savingAbout}
+                                   className="inline-flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition cursor-pointer disabled:opacity-60"
                               >
-                                   <HiOutlinePlus className="w-4 h-4" />
-                                   Post Announcement
+                                   {savingAbout ? "Saving..." : "Save About Section"}
                               </button>
                          )}
                     </div>
@@ -409,7 +448,7 @@ export default function LmsManager() {
                          { label: "LMS Courses", value: stats.totalCourses, icon: HiOutlineAcademicCap, color: "text-orange-600 bg-orange-50" },
                          { label: "Total Lessons", value: stats.totalLessons, icon: HiOutlinePlay, color: "text-emerald-600 bg-emerald-50" },
                          { label: "LMS Members", value: stats.totalUsers, icon: HiOutlineUsers, color: "text-blue-600 bg-blue-50" },
-                         { label: "Community Posts", value: stats.totalPosts, icon: HiOutlineChatAlt2, color: "text-amber-600 bg-amber-50" },
+                         { label: "About Gallery Slides", value: aboutGalleryImages.length, icon: HiOutlinePhotograph, color: "text-amber-600 bg-amber-50" },
                     ].map((stat) => {
                          const Icon = stat.icon;
                          return (
@@ -439,14 +478,15 @@ export default function LmsManager() {
                          Classroom Courses &amp; Lessons ({courses.length})
                     </button>
                     <button
-                         onClick={() => setActiveTab("community")}
-                         className={`px-5 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer ${
-                              activeTab === "community"
+                         onClick={() => setActiveTab("about")}
+                         className={`px-5 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer inline-flex items-center gap-1.5 ${
+                              activeTab === "about"
                                    ? "border-orange-600 text-orange-600"
                                    : "border-transparent text-gray-500 hover:text-gray-800"
                          }`}
                     >
-                         Community Posts ({posts.length})
+                         <HiOutlineInformationCircle className="w-4 h-4" />
+                         <span>About Section</span>
                     </button>
                </div>
 
@@ -626,64 +666,198 @@ export default function LmsManager() {
                          )}
                     </div>
                ) : (
-                    /* Community Tab */
-                    <div className="space-y-4">
-                         {posts.length === 0 ? (
-                              <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center text-gray-500 text-sm">
-                                   No community posts yet. Create an announcement or welcome post for students.
+                    /* About Section Editor Tab */
+                    <form onSubmit={handleSaveAbout} className="space-y-6">
+                         <div className="bg-white rounded-2xl border border-gray-200/80 p-6 space-y-5 shadow-xs">
+                              <div className="border-b border-gray-100 pb-4">
+                                   <h2 className="text-lg font-bold text-gray-900">LMS About Page Details</h2>
+                                   <p className="text-xs text-gray-500 mt-1">
+                                        Configure the title, meta badges, gallery showcase slides, and detailed description shown on the User LMS About tab.
+                                   </p>
                               </div>
-                         ) : (
-                              posts.map((post) => (
-                                   <div
-                                        key={post._id}
-                                        className={`bg-white p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
-                                             post.isPinned ? "border-amber-300 bg-amber-50/30" : "border-gray-200/80"
-                                        }`}
-                                   >
-                                        <div className="space-y-1.5 min-w-0">
-                                             <div className="flex flex-wrap items-center gap-2">
-                                                  {post.isPinned && (
-                                                       <span className="text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
-                                                            Pinned
-                                                       </span>
-                                                  )}
-                                                  <span className="text-[11px] font-semibold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">
-                                                       {post.category}
-                                                  </span>
-                                                  <span className="text-xs text-gray-500">
-                                                       by <strong>{post.authorName}</strong> • {new Date(post.createdAt).toLocaleDateString()}
-                                                  </span>
-                                             </div>
-                                             <h3 className="text-base font-bold text-gray-900">{post.title}</h3>
-                                             <p className="text-sm text-gray-600 whitespace-pre-line">{post.content}</p>
-                                             <div className="flex items-center gap-4 text-xs text-gray-500 pt-1">
-                                                  <span>Likes: {post.likes?.length || 0}</span>
-                                                  <span>Comments: {post.comments?.length || 0}</span>
-                                             </div>
-                                        </div>
-                                        <div className="flex items-center gap-2 shrink-0">
-                                             <button
-                                                  onClick={() => handleTogglePin(post._id)}
-                                                  className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border cursor-pointer ${
-                                                       post.isPinned
-                                                            ? "border-amber-300 bg-amber-100 text-amber-900"
-                                                            : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-                                                  }`}
-                                             >
-                                                  <HiOutlineBookmark className="w-3.5 h-3.5" />
-                                                  {post.isPinned ? "Unpin" : "Pin"}
-                                             </button>
-                                             <button
-                                                  onClick={() => handleDeletePost(post._id)}
-                                                  className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
-                                             >
-                                                  <HiOutlineTrash className="w-3.5 h-3.5" /> Delete
-                                             </button>
-                                        </div>
+
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                   <div>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Hub Title *</label>
+                                        <input
+                                             type="text"
+                                             value={aboutTitle}
+                                             onChange={(e) => setAboutTitle(e.target.value)}
+                                             placeholder="e.g. Weekend UX Hub"
+                                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-orange-500"
+                                             required
+                                        />
                                    </div>
-                              ))
-                         )}
-                    </div>
+
+                                   <div>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Sidebar Tagline</label>
+                                        <input
+                                             type="text"
+                                             value={aboutTagline}
+                                             onChange={(e) => setAboutTagline(e.target.value)}
+                                             placeholder="e.g. Making UI/UX Learning Simple"
+                                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-orange-500"
+                                        />
+                                   </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                   <div>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Access Badge</label>
+                                        <input
+                                             type="text"
+                                             value={aboutAccessLabel}
+                                             onChange={(e) => setAboutAccessLabel(e.target.value)}
+                                             placeholder="e.g. Private or Open"
+                                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-orange-500"
+                                        />
+                                   </div>
+                                   <div>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Pricing / Access Label</label>
+                                        <input
+                                             type="text"
+                                             value={aboutPriceLabel}
+                                             onChange={(e) => setAboutPriceLabel(e.target.value)}
+                                             placeholder="e.g. Included with Course"
+                                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-orange-500"
+                                        />
+                                   </div>
+                                   <div>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Hosted By / Admin Name</label>
+                                        <input
+                                             type="text"
+                                             value={aboutOwnerName}
+                                             onChange={(e) => setAboutOwnerName(e.target.value)}
+                                             placeholder="e.g. Weekend UX Team"
+                                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-orange-500"
+                                        />
+                                   </div>
+                              </div>
+
+                              {/* Gallery Slides Manager */}
+                              <div className="space-y-3 pt-2 border-t border-gray-100">
+                                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div>
+                                             <label className="block text-xs font-bold text-gray-700">
+                                                  About Showcase Gallery ({aboutGalleryImages.length} slides)
+                                             </label>
+                                             <p className="text-[11px] text-gray-500">
+                                                  The first image also appears on the right sidebar card. Upload images or paste URLs.
+                                             </p>
+                                        </div>
+
+                                        <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold cursor-pointer shrink-0">
+                                             <HiOutlineCloudUpload className="w-4 h-4" />
+                                             <span>{uploadingAboutImage ? "Uploading..." : "Upload Image"}</span>
+                                             <input
+                                                  type="file"
+                                                  accept="image/*"
+                                                  className="hidden"
+                                                  disabled={uploadingAboutImage}
+                                                  onChange={handleAboutImageUpload}
+                                             />
+                                        </label>
+                                   </div>
+
+                                   <div className="flex items-center gap-2">
+                                        <input
+                                             type="url"
+                                             value={aboutImageUrlInput}
+                                             onChange={(e) => setAboutImageUrlInput(e.target.value)}
+                                             placeholder="Or paste an image URL and click Add..."
+                                             className="flex-1 px-3.5 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-orange-500"
+                                        />
+                                        <button
+                                             type="button"
+                                             onClick={handleAddAboutImageUrl}
+                                             className="px-4 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700 cursor-pointer"
+                                        >
+                                             Add URL
+                                        </button>
+                                   </div>
+
+                                   {aboutGalleryImages.length === 0 ? (
+                                        <div className="rounded-xl border border-dashed border-gray-300 p-8 text-center text-xs text-gray-500">
+                                             No gallery slides added yet. Upload images to display a carousel on the LMS About page.
+                                        </div>
+                                   ) : (
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                                             {aboutGalleryImages.map((imgUrl, idx) => (
+                                                  <div
+                                                       key={`${imgUrl}-${idx}`}
+                                                       className="group relative rounded-xl border border-gray-200 overflow-hidden bg-gray-50 aspect-video"
+                                                  >
+                                                       <img
+                                                            src={imgUrl}
+                                                            alt={`About slide ${idx + 1}`}
+                                                            className="w-full h-full object-cover"
+                                                       />
+                                                       <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-bold">
+                                                            #{idx + 1}
+                                                       </span>
+                                                       <div className="absolute bottom-1.5 right-1.5 flex items-center gap-1">
+                                                            <button
+                                                                 type="button"
+                                                                 disabled={idx === 0}
+                                                                 onClick={() => handleMoveAboutImage(idx, -1)}
+                                                                 title="Move left"
+                                                                 className="p-1.5 rounded-lg bg-white/90 text-gray-700 hover:bg-white shadow-xs cursor-pointer disabled:opacity-40"
+                                                            >
+                                                                 <HiOutlineArrowLeft className="w-3.5 h-3.5" />
+                                                            </button>
+                                                            <button
+                                                                 type="button"
+                                                                 disabled={idx === aboutGalleryImages.length - 1}
+                                                                 onClick={() => handleMoveAboutImage(idx, 1)}
+                                                                 title="Move right"
+                                                                 className="p-1.5 rounded-lg bg-white/90 text-gray-700 hover:bg-white shadow-xs cursor-pointer disabled:opacity-40"
+                                                            >
+                                                                 <HiOutlineArrowRight className="w-3.5 h-3.5" />
+                                                            </button>
+                                                            <button
+                                                                 type="button"
+                                                                 onClick={() => handleRemoveAboutImage(idx)}
+                                                                 title="Remove slide"
+                                                                 className="p-1.5 rounded-lg bg-red-600 text-white hover:bg-red-700 shadow-xs cursor-pointer"
+                                                            >
+                                                                 <HiOutlineTrash className="w-3.5 h-3.5" />
+                                                            </button>
+                                                       </div>
+                                                  </div>
+                                             ))}
+                                        </div>
+                                   )}
+                              </div>
+
+                              {/* Rich Description */}
+                              <div className="pt-2 border-t border-gray-100">
+                                   <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                                        About Description &amp; Highlights *
+                                   </label>
+                                   <p className="text-[11px] text-gray-500 mb-2">
+                                        Tip: Lines starting with <code className="bg-gray-100 px-1 rounded">→</code> or <code className="bg-gray-100 px-1 rounded">•</code> render as styled bullet highlights on the User LMS About page.
+                                   </p>
+                                   <textarea
+                                        rows={12}
+                                        value={aboutDescription}
+                                        onChange={(e) => setAboutDescription(e.target.value)}
+                                        placeholder="Describe the Weekend UX community, what students get, mentorship details..."
+                                        className="w-full px-3.5 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 leading-relaxed focus:outline-none focus:border-orange-500"
+                                        required
+                                   />
+                              </div>
+
+                              <div className="flex justify-end pt-2 border-t border-gray-100">
+                                   <button
+                                        type="submit"
+                                        disabled={savingAbout}
+                                        className="px-6 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+                                   >
+                                        {savingAbout ? "Saving..." : "Save About Section"}
+                                   </button>
+                              </div>
+                         </div>
+                    </form>
                )}
 
                {/* Course Create/Edit Modal */}
@@ -918,89 +1092,6 @@ export default function LmsManager() {
                     </div>
                )}
 
-               {/* Admin Post Modal */}
-               {showPostModal && (
-                    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-                         <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-                              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                                   <h2 className="text-lg font-bold text-gray-900">Publish Community Post</h2>
-                                   <button onClick={() => setShowPostModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 cursor-pointer">
-                                        <HiOutlineX className="w-5 h-5" />
-                                   </button>
-                              </div>
-                              <form onSubmit={handleCreateAdminPost} className="space-y-4">
-                                   <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                             <label className="block text-xs font-bold text-gray-700 mb-1">Author Name</label>
-                                             <input
-                                                  value={postAuthorName}
-                                                  onChange={(e) => setPostAuthorName(e.target.value)}
-                                                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
-                                             />
-                                        </div>
-                                        <div>
-                                             <label className="block text-xs font-bold text-gray-700 mb-1">Category</label>
-                                             <select
-                                                  value={postCategory}
-                                                  onChange={(e) => setPostCategory(e.target.value)}
-                                                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white"
-                                             >
-                                                  {CATEGORIES.map((c) => (
-                                                       <option key={c} value={c}>{c}</option>
-                                                  ))}
-                                             </select>
-                                        </div>
-                                   </div>
-                                   <div>
-                                        <label className="block text-xs font-bold text-gray-700 mb-1">Post Title *</label>
-                                        <input
-                                             value={postTitle}
-                                             onChange={(e) => setPostTitle(e.target.value)}
-                                             placeholder="e.g. Introduce yourself here!"
-                                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
-                                             required
-                                        />
-                                   </div>
-                                   <div>
-                                        <label className="block text-xs font-bold text-gray-700 mb-1">Content *</label>
-                                        <textarea
-                                             rows={4}
-                                             value={postContent}
-                                             onChange={(e) => setPostContent(e.target.value)}
-                                             placeholder="Write your announcement or post message..."
-                                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
-                                             required
-                                        />
-                                   </div>
-                                   <label className="flex items-center gap-2 cursor-pointer">
-                                        <input
-                                             type="checkbox"
-                                             checked={postPinned}
-                                             onChange={(e) => setPostPinned(e.target.checked)}
-                                             className="accent-orange-600"
-                                        />
-                                        <span className="text-xs font-semibold text-gray-700">Pin to top of Community feed</span>
-                                   </label>
-                                   <div className="flex justify-end gap-2.5 pt-2 border-t border-gray-100">
-                                        <button
-                                             type="button"
-                                             onClick={() => setShowPostModal(false)}
-                                             className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 cursor-pointer"
-                                        >
-                                             Cancel
-                                        </button>
-                                        <button
-                                             type="submit"
-                                             disabled={saving}
-                                             className="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
-                                        >
-                                             {saving ? "Publishing..." : "Publish Post"}
-                                        </button>
-                                   </div>
-                              </form>
-                         </div>
-                    </div>
-               )}
           </div>
      );
 }
