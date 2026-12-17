@@ -1,9 +1,34 @@
 import { useEffect, useState } from "react";
 import { HiOutlineSave, HiOutlinePlus, HiOutlineTrash, HiOutlinePencil, HiOutlineUpload, HiOutlinePhotograph } from "react-icons/hi";
+import { FaUsers, FaLaptop, FaSackDollar, FaMoneyBillWave, FaHandshake, FaTrophy, FaEarthAmericas, FaGlobe, FaAward, FaLaptopCode } from "react-icons/fa6";
 import Breadcrumb from "../components/BreadCrumb";
 import { getAdminToken } from "../utils/auth.js";
 import ImageUploader from "../components/ImageUploader";
 import { useToast } from "../context/ToastContext";
+
+const WHY_ICON_MAP = {
+     FaUsers,
+     FaLaptop,
+     FaSackDollar,
+     FaMoneyBillWave,
+     FaHandshake,
+     FaTrophy,
+     FaEarthAmericas,
+     FaGlobe,
+     FaAward,
+     FaLaptopCode,
+};
+
+function renderWhyAdminIcon(iconName) {
+     if (!iconName || !iconName.trim()) return null;
+     const trimmed = iconName.trim();
+     const matchedKey = Object.keys(WHY_ICON_MAP).find((k) => k.toLowerCase() === trimmed.toLowerCase());
+     if (matchedKey) {
+          const IconComponent = WHY_ICON_MAP[matchedKey];
+          return <IconComponent className="w-4 h-4 text-orange-600 shrink-0" />;
+     }
+     return null;
+}
 
 const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000/api';
 
@@ -47,6 +72,7 @@ export default function HomeData() {
       const [whyMid, setWhyMid] = useState("");
       const [whyEnd, setWhyEnd] = useState("");
       const [whyCards, setWhyCards] = useState([]);
+      const [whyIcon, setWhyIcon] = useState("");
       const [whyVal, setWhyVal] = useState("");
       const [whyName, setWhyName] = useState("");
       const [whyCardDesc, setWhyCardDesc] = useState("");
@@ -57,10 +83,14 @@ export default function HomeData() {
       const [philDesc, setPhilDesc] = useState("");
 
       // Testimonials Titles State
+      const [testBadge, setTestBadge] = useState("");
       const [testStart, setTestStart] = useState("");
       const [testMid, setTestMid] = useState("");
       const [testEnd, setTestEnd] = useState("");
       const [testDesc, setTestDesc] = useState("");
+      const [testRatingScore, setTestRatingScore] = useState("");
+      const [testRatingCount, setTestRatingCount] = useState("");
+      const [testGoogleUrl, setTestGoogleUrl] = useState("");
 
       // Related Blogs State
       const [blogsTitle, setBlogsTitle] = useState("");
@@ -107,10 +137,14 @@ export default function HomeData() {
 
                           // Testimonials Titles
                           const test = data.testimonials || {};
+                          setTestBadge(test.badgeText || "");
                           setTestStart(test.startheading || "");
                           setTestMid(test.midheading || "");
                           setTestEnd(test.endheading || "");
                           setTestDesc(test.description || "");
+                          setTestRatingScore(test.ratingScore || "");
+                          setTestRatingCount(test.ratingCountText || "");
+                          setTestGoogleUrl(test.googleReviewUrl || "");
 
                           // Related Blogs
                           const rb = data.relatedBlogs || {};
@@ -165,17 +199,26 @@ export default function HomeData() {
                           startheading: whyStart,
                           midheading: whyMid,
                           endheading: whyEnd,
-                          card: whyCards.map(item => ({ value: item.value, valueName: item.valueName, description: item.description }))
+                          card: whyCards.map(item => ({
+                               icon: item.icon || "",
+                               value: item.value || "",
+                               valueName: item.valueName || "",
+                               description: item.description || ""
+                          }))
                      },
                      philosophy: {
                           title: philTitle,
                           description: philDesc
                      },
                      testimonials: {
+                          badgeText: testBadge,
                           startheading: testStart,
                           midheading: testMid,
                           endheading: testEnd,
-                          description: testDesc
+                          description: testDesc,
+                          ratingScore: testRatingScore,
+                          ratingCountText: testRatingCount,
+                          googleReviewUrl: testGoogleUrl
                      },
                      relatedBlogs: {
                           title: blogsTitle,
@@ -329,16 +372,24 @@ export default function HomeData() {
      // Why statistics cards helpers
      const handleAddOrEditWhy = (e) => {
           e.preventDefault();
-          if (!whyVal || !whyName) return;
+          if (!whyName.trim() || (!whyIcon.trim() && !whyVal.trim())) return;
+
+          const cardPayload = {
+               icon: whyIcon.trim(),
+               value: whyVal.trim(),
+               valueName: whyName.trim(),
+               description: whyCardDesc.trim()
+          };
 
           if (editingWhyIndex !== null) {
                const updated = [...whyCards];
-               updated[editingWhyIndex] = { value: whyVal, valueName: whyName, description: whyCardDesc };
+               updated[editingWhyIndex] = cardPayload;
                setWhyCards(updated);
                setEditingWhyIndex(null);
           } else {
-               setWhyCards([...whyCards, { value: whyVal, valueName: whyName, description: whyCardDesc }]);
+               setWhyCards([...whyCards, cardPayload]);
           }
+          setWhyIcon("");
           setWhyVal("");
           setWhyName("");
           setWhyCardDesc("");
@@ -346,8 +397,9 @@ export default function HomeData() {
 
      const handleEditWhy = (index) => {
           const item = whyCards[index];
-          setWhyVal(item.value);
-          setWhyName(item.valueName);
+          setWhyIcon(item.icon || "");
+          setWhyVal(item.value || "");
+          setWhyName(item.valueName || "");
           setWhyCardDesc(item.description || "");
           setEditingWhyIndex(index);
      };
@@ -356,6 +408,7 @@ export default function HomeData() {
           setWhyCards(whyCards.filter((_, i) => i !== index));
           if (editingWhyIndex === index) {
                setEditingWhyIndex(null);
+               setWhyIcon("");
                setWhyVal("");
                setWhyName("");
                setWhyCardDesc("");
@@ -623,27 +676,35 @@ export default function HomeData() {
                          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                               <div className="bg-white rounded-xl p-6 shadow-md shadow-gray-200/50 h-fit">
                                    <h2 className="text-lg font-bold text-gray-800 border-b border-gray-100 pb-3 mb-4">
-                                        {editingWhyIndex !== null ? "Edit Stat Card" : "Add Stat Card"}
+                                        {editingWhyIndex !== null ? "Edit Why Choose Us Card" : "Add Why Choose Us Card"}
                                    </h2>
                                    <form onSubmit={handleAddOrEditWhy} className="space-y-4">
                                         <div>
-                                             <label className={labelClass}>Stat Value</label>
-                                             <input type="text" value={whyVal} onChange={(e) => setWhyVal(e.target.value)} className={inputClass} placeholder="e.g. 50k" required />
+                                             <label className={labelClass}>React Icon Name</label>
+                                             <div className="flex items-center gap-2">
+                                                  <input type="text" value={whyIcon} onChange={(e) => setWhyIcon(e.target.value)} className={inputClass} placeholder="e.g. FaUsers, FaLaptop, FaTrophy" />
+                                                  {renderWhyAdminIcon(whyIcon)}
+                                             </div>
+                                             <p className="text-[11px] text-gray-400 mt-1">Examples: FaUsers, FaLaptop, FaSackDollar, FaHandshake, FaTrophy, FaEarthAmericas</p>
                                         </div>
                                         <div>
-                                             <label className={labelClass}>Stat Name</label>
-                                             <input type="text" value={whyName} onChange={(e) => setWhyName(e.target.value)} className={inputClass} placeholder="e.g. Active Alumni" required />
+                                             <label className={labelClass}>Stat Value (Optional if Icon is set)</label>
+                                             <input type="text" value={whyVal} onChange={(e) => setWhyVal(e.target.value)} className={inputClass} placeholder="e.g. 50k" />
                                         </div>
                                         <div>
-                                             <label className={labelClass}>Short Description</label>
-                                             <textarea value={whyCardDesc} onChange={(e) => setWhyCardDesc(e.target.value)} rows={2} className={`${inputClass} resize-none`} placeholder="Stat card details..." />
+                                             <label className={labelClass}>Card Title / Stat Name</label>
+                                             <input type="text" value={whyName} onChange={(e) => setWhyName(e.target.value)} className={inputClass} placeholder="e.g. Small Batches" required />
+                                        </div>
+                                        <div>
+                                             <label className={labelClass}>Subtext / Short Description</label>
+                                             <textarea value={whyCardDesc} onChange={(e) => setWhyCardDesc(e.target.value)} rows={2} className={`${inputClass} resize-none`} placeholder="Card subtext details..." />
                                         </div>
                                         <button type="submit" className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-sm">
                                              <HiOutlinePlus />
-                                             {editingWhyIndex !== null ? "Update Stat" : "Add Stat"}
+                                             {editingWhyIndex !== null ? "Update Card" : "Add Card"}
                                         </button>
                                         {editingWhyIndex !== null && (
-                                             <button type="button" onClick={() => { setEditingWhyIndex(null); setWhyVal(""); setWhyName(""); setWhyCardDesc(""); }} className="w-full bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold py-2 rounded-lg transition-colors text-sm">Cancel</button>
+                                             <button type="button" onClick={() => { setEditingWhyIndex(null); setWhyIcon(""); setWhyVal(""); setWhyName(""); setWhyCardDesc(""); }} className="w-full bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold py-2 rounded-lg transition-colors text-sm">Cancel</button>
                                         )}
                                    </form>
                               </div>
@@ -674,19 +735,27 @@ export default function HomeData() {
                                    </div>
 
                                    <div className="bg-white rounded-xl p-6 shadow-md shadow-gray-200/50 space-y-4">
-                                        <h2 className="text-lg font-bold text-gray-800 border-b border-gray-100 pb-3">Stats Cards List</h2>
+                                        <h2 className="text-lg font-bold text-gray-800 border-b border-gray-100 pb-3">Why Choose Us Cards List</h2>
                                         {whyCards.length === 0 ? (
-                                             <p className="text-sm text-gray-400 italic">No stats cards added yet.</p>
+                                             <p className="text-sm text-gray-400 italic">No cards added yet.</p>
                                         ) : (
                                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                   {whyCards.map((item, idx) => (
                                                        <div key={idx} className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex flex-col justify-between">
                                                             <div>
-                                                                 <div className="flex items-baseline gap-2 mb-1">
-                                                                      <span className="text-xl font-extrabold text-orange-600">{item.value}</span>
-                                                                      <span className="text-xs font-bold text-gray-800">{item.valueName}</span>
+                                                                 <div className="flex items-center flex-wrap gap-2 mb-1.5">
+                                                                      {item.icon && (
+                                                                           <span className="inline-flex items-center gap-1.5 text-[11px] bg-orange-100 text-orange-700 font-mono font-semibold px-2 py-0.5 rounded">
+                                                                                {renderWhyAdminIcon(item.icon)}
+                                                                                {item.icon}
+                                                                           </span>
+                                                                      )}
+                                                                      {item.value && (
+                                                                           <span className="text-xl font-extrabold text-orange-600">{item.value}</span>
+                                                                      )}
                                                                  </div>
-                                                                 <p className="text-xs text-gray-400 leading-normal">{item.description}</p>
+                                                                 <p className="text-sm font-bold text-gray-800 mb-1">{item.valueName}</p>
+                                                                 <p className="text-xs text-gray-500 leading-normal">{item.description}</p>
                                                             </div>
                                                             <div className="flex justify-end gap-2 pt-3 mt-3 border-t border-gray-100">
                                                                  <button onClick={() => handleEditWhy(idx)} className="p-1.5 bg-orange-50 hover:bg-orange-100 text-orange-600 rounded-lg transition-colors cursor-pointer"><HiOutlinePencil className="w-4 h-4" /></button>
@@ -717,19 +786,34 @@ export default function HomeData() {
 
                     {activeTab === "testimonials" && (
                          <div className="bg-white rounded-xl p-6 shadow-md shadow-gray-200/50 space-y-4 max-w-4xl">
-                              <h2 className="text-lg font-bold text-gray-800 border-b border-gray-100 pb-3">Testimonials Layout Titles</h2>
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                                   <h2 className="text-lg font-bold text-gray-800">Testimonials Layout & Google Link Settings</h2>
+                                   <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                                        Average Rating & Count Auto-Calculated from Testimonials
+                                   </span>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                   <div>
+                                        <label className={labelClass}>Badge Label</label>
+                                        <input type="text" value={testBadge} onChange={(e) => setTestBadge(e.target.value)} className={inputClass} placeholder="e.g. STUDENT REVIEWS" />
+                                   </div>
+                                   <div>
+                                        <label className={labelClass}>Google Reviews / Rate Us URL</label>
+                                        <input type="text" value={testGoogleUrl} onChange={(e) => setTestGoogleUrl(e.target.value)} className={inputClass} placeholder="https://g.page/r/.../review or Google Maps profile URL" />
+                                   </div>
+                              </div>
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                    <div>
                                         <label className={labelClass}>Start Title</label>
-                                        <input type="text" value={testStart} onChange={(e) => setTestStart(e.target.value)} className={inputClass} placeholder="e.g. What" />
+                                        <input type="text" value={testStart} onChange={(e) => setTestStart(e.target.value)} className={inputClass} placeholder="e.g. What Our" />
                                    </div>
                                    <div>
                                         <label className={labelClass}>Mid Title (Highlighted)</label>
-                                        <input type="text" value={testMid} onChange={(e) => setTestMid(e.target.value)} className={inputClass} placeholder="e.g. Our Clients" />
+                                        <input type="text" value={testMid} onChange={(e) => setTestMid(e.target.value)} className={inputClass} placeholder="e.g. Students" />
                                    </div>
                                    <div>
                                         <label className={labelClass}>End Title</label>
-                                        <input type="text" value={testEnd} onChange={(e) => setTestEnd(e.target.value)} className={inputClass} placeholder="e.g. Say" />
+                                        <input type="text" value={testEnd} onChange={(e) => setTestEnd(e.target.value)} className={inputClass} placeholder="e.g. Say About Us" />
                                    </div>
                               </div>
                               <div>

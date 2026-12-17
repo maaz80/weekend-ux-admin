@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Breadcrumb from "../components/BreadCrumb";
-import { HiOutlineUpload, HiOutlineTrash, HiOutlinePlus, HiOutlinePhotograph, HiOutlineSave, HiOutlinePencil } from "react-icons/hi";
+import { HiOutlineTrash, HiOutlinePlus, HiOutlinePhotograph, HiOutlinePencil } from "react-icons/hi";
+import { FaStar, FaStarHalfStroke, FaRegStar } from "react-icons/fa6";
 import { getAdminToken } from "../utils/auth";
 import { useToast } from "../context/ToastContext";
 import ImageUploader from "../components/ImageUploader.jsx";
@@ -16,8 +17,19 @@ export default function Testimonials() {
 
      const [name, setName] = useState("");
      const [quote, setQuote] = useState("");
+     const [rating, setRating] = useState("5");
      const [avatar, setAvatar] = useState(null);
      const [editingId, setEditingId] = useState(null);
+
+     const ratingSummary = useMemo(() => {
+          const count = testimonials.length;
+          if (count === 0) return { avg: "5.0", count: 0 };
+          const sum = testimonials.reduce((acc, item) => {
+               const val = Number(item.rating);
+               return acc + (Number.isFinite(val) && val > 0 ? Math.min(5, Math.max(1, val)) : 5);
+          }, 0);
+          return { avg: (sum / count).toFixed(1), count };
+     }, [testimonials]);
 
      const getInitials = (nameStr) => {
           if (!nameStr) return "";
@@ -49,6 +61,7 @@ export default function Testimonials() {
           setEditingId(null);
           setName("");
           setQuote("");
+          setRating("5");
           setAvatar(null);
           setShowModal(true);
      };
@@ -57,6 +70,7 @@ export default function Testimonials() {
           setEditingId(t._id);
           setName(t.name || "");
           setQuote(t.quote || "");
+          setRating(t.rating !== undefined && t.rating !== null ? String(t.rating) : "5");
           setAvatar(t.avatar || null);
           setShowModal(true);
      };
@@ -73,6 +87,7 @@ export default function Testimonials() {
                const formData = new FormData();
                formData.append("name", name);
                formData.append("quote", quote);
+               formData.append("rating", rating || "5");
                if (avatar instanceof File) {
                     formData.append("avatar", avatar);
                } else if (editingId && avatar === null) {
@@ -145,7 +160,14 @@ export default function Testimonials() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
                          <div>
                               <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Testimonials Manager</h1>
-                              <p className="text-sm text-gray-500 mt-1">Manage client and student feedback displayed on the website.</p>
+                              <p className="text-sm text-gray-500 mt-1">
+                                   Manage reviews displayed on the website.
+                                   {testimonials.length > 0 && (
+                                        <span className="ml-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                                             ★ {ratingSummary.avg} / 5 ({ratingSummary.count} {ratingSummary.count === 1 ? "review" : "reviews"})
+                                        </span>
+                                   )}
+                              </p>
                          </div>
                          <button
                               onClick={openAddModal}
@@ -174,6 +196,19 @@ export default function Testimonials() {
                               {testimonials.map((t) => (
                                    <div key={t._id} className="bg-white rounded-2xl p-6 shadow-md shadow-gray-200/50 hover:shadow-md transition-all duration-200 flex flex-col justify-between">
                                         <div className="space-y-4">
+                                             <div className="flex items-center justify-between gap-2">
+                                                  <div className="flex items-center gap-1 text-amber-400">
+                                                       {[1, 2, 3, 4, 5].map((pos) => {
+                                                            const val = Number(t.rating) || 5;
+                                                            if (val >= pos) return <FaStar key={pos} className="w-3.5 h-3.5" />;
+                                                            if (val >= pos - 0.5) return <FaStarHalfStroke key={pos} className="w-3.5 h-3.5" />;
+                                                            return <FaRegStar key={pos} className="w-3.5 h-3.5 text-gray-300" />;
+                                                       })}
+                                                  </div>
+                                                  <span className="text-xs font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full">
+                                                       {(Number(t.rating) || 5).toFixed(1)} ★
+                                                  </span>
+                                             </div>
                                              <p className="text-gray-600 text-sm italic leading-relaxed">
                                                   "{t.quote}"
                                              </p>
@@ -228,7 +263,7 @@ export default function Testimonials() {
                               </div>
 
                               <form onSubmit={handleSave} className="p-6 space-y-4">
-                                   <div className="grid grid-cols-1 gap-4">
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div className="space-y-1.5">
                                              <label className={labelClass}>Full Name</label>
                                              <input
@@ -238,6 +273,36 @@ export default function Testimonials() {
                                                   className={inputClass}
                                                   required
                                              />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                             <label className={labelClass}>Star Rating (1 – 5)</label>
+                                             <input
+                                                  type="number"
+                                                  step="0.5"
+                                                  min="1"
+                                                  max="5"
+                                                  value={rating}
+                                                  onChange={(e) => setRating(e.target.value)}
+                                                  placeholder="e.g. 4.5"
+                                                  className={inputClass}
+                                                  required
+                                             />
+                                             <div className="flex flex-wrap gap-1.5 pt-1">
+                                                  {["5", "4.5", "4", "3.5", "3"].map((preset) => (
+                                                       <button
+                                                            key={preset}
+                                                            type="button"
+                                                            onClick={() => setRating(preset)}
+                                                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border cursor-pointer transition-colors ${
+                                                                 String(rating) === preset
+                                                                      ? "bg-orange-500 text-white border-orange-500"
+                                                                      : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100"
+                                                            }`}
+                                                       >
+                                                            {preset} ★
+                                                       </button>
+                                                  ))}
+                                             </div>
                                         </div>
                                    </div>
 
