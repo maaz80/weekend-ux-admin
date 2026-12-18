@@ -789,13 +789,17 @@ export default function HomeData() {
                               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
                                    <h2 className="text-lg font-bold text-gray-800">Testimonials Layout & Google Link Settings</h2>
                                    <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-                                        Average Rating & Count Auto-Calculated from Testimonials
+                                        Average Star Rating Auto-Calculated · Review Count Customisable
                                    </span>
                               </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                    <div>
                                         <label className={labelClass}>Badge Label</label>
                                         <input type="text" value={testBadge} onChange={(e) => setTestBadge(e.target.value)} className={inputClass} placeholder="e.g. STUDENT REVIEWS" />
+                                   </div>
+                                   <div>
+                                        <label className={labelClass}>Displayed Review Count</label>
+                                        <input type="text" value={testRatingCount} onChange={(e) => setTestRatingCount(e.target.value)} className={inputClass} placeholder="e.g. 55+ reviews" />
                                    </div>
                                    <div>
                                         <label className={labelClass}>Google Reviews / Rate Us URL</label>

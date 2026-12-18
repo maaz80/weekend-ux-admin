@@ -2,8 +2,20 @@ import { useEffect, useState, useCallback } from "react";
 import { HiOutlineSave, HiOutlineUpload, HiOutlinePhotograph, HiOutlineAcademicCap, HiOutlineLocationMarker, HiOutlinePhone } from "react-icons/hi";
 import Breadcrumb from "../components/BreadCrumb";
 import ImageUploader from "../components/ImageUploader";
+import AdminMapPicker from "../components/AdminMapPicker";
 import { getAdminToken } from "../utils/auth.js";
 import { useToast } from "../context/ToastContext";
+
+function extractCoordsFromGoogleMapsUrl(url) {
+     if (typeof url !== "string" || !url.trim()) return null;
+     const atMatch = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(url);
+     if (atMatch) return { lat: Number(atMatch[1]), lng: Number(atMatch[2]) };
+     const dMatch = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(url);
+     if (dMatch) return { lat: Number(dMatch[1]), lng: Number(dMatch[2]) };
+     const qMatch = /[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(url);
+     if (qMatch) return { lat: Number(qMatch[1]), lng: Number(qMatch[2]) };
+     return null;
+}
 
 const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000/api';
 
@@ -44,6 +56,8 @@ export default function ContactData() {
      const [mapCardMobile, setMapCardMobile] = useState("");
      const [mapCardMetro, setMapCardMetro] = useState("");
      const [mapCardLink, setMapCardLink] = useState("");
+     const [mapCardLat, setMapCardLat] = useState("");
+     const [mapCardLng, setMapCardLng] = useState("");
 
      // Social State
      const [socialsTitle, setSocialsTitle] = useState("");
@@ -93,6 +107,8 @@ export default function ContactData() {
                     setMapCardMobile(mc.mobile || "");
                     setMapCardMetro(mc.nearestMetro || "");
                     setMapCardLink(mc.mapLink || "");
+                    setMapCardLat(mc.latitude !== undefined && mc.latitude !== null ? String(mc.latitude) : "");
+                    setMapCardLng(mc.longitude !== undefined && mc.longitude !== null ? String(mc.longitude) : "");
 
                     const rb = data.relatedBlogs || {};
                     setBlogsTitle(rb.title || "");
@@ -152,7 +168,9 @@ export default function ContactData() {
                          address: mapCardAddress,
                          mobile: mapCardMobile,
                          nearestMetro: mapCardMetro,
-                         mapLink: mapCardLink
+                         mapLink: mapCardLink,
+                         latitude: mapCardLat === "" ? null : Number(mapCardLat),
+                         longitude: mapCardLng === "" ? null : Number(mapCardLng)
                     },
                     relatedBlogs: {
                          title: blogsTitle,
@@ -492,8 +510,8 @@ export default function ContactData() {
                          <div className="bg-white rounded-xl p-6 shadow-md shadow-gray-200/50 space-y-6 max-w-4xl">
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-3">
                                    <div>
-                                        <h2 className="text-lg font-bold text-gray-800">Map Image & Floating Classroom Card</h2>
-                                        <p className="text-xs text-gray-400 mt-0.5">Upload the clean map background image and configure the dynamic info card displayed over the left side of the map.</p>
+                                        <h2 className="text-lg font-bold text-gray-800">Interactive Map Pin & Floating Classroom Card</h2>
+                                        <p className="text-xs text-gray-400 mt-0.5">Search or click anywhere on the map to place the pin marker shown on the Contact page, and configure the overlay card details.</p>
                                    </div>
                                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 bg-gray-100 px-3 py-2 rounded-lg cursor-pointer shrink-0">
                                         <input
@@ -506,10 +524,63 @@ export default function ContactData() {
                                    </label>
                               </div>
 
-                              {/* Map Background Image */}
-                              <div className="space-y-2 pb-6 border-b border-gray-100">
-                                   <label className={labelClass}>Map Background Image</label>
-                                   <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center">
+                              {/* Interactive Map Location Picker */}
+                              <div className="space-y-4 pb-6 border-b border-gray-100">
+                                   <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <label className={labelClass}>Select Pin Location on Map</label>
+                                        {(mapCardLat || mapCardLng) && (
+                                             <button
+                                                  type="button"
+                                                  onClick={() => { setMapCardLat(""); setMapCardLng(""); }}
+                                                  className="text-[11px] font-semibold text-red-500 hover:text-red-600 cursor-pointer"
+                                             >
+                                                  Clear Custom Coordinates (Use Address)
+                                             </button>
+                                        )}
+                                   </div>
+
+                                   <AdminMapPicker
+                                        latitude={mapCardLat}
+                                        longitude={mapCardLng}
+                                        address={mapCardAddress}
+                                        onSelectLocation={(lat, lng) => {
+                                             setMapCardLat(String(lat));
+                                             setMapCardLng(String(lng));
+                                        }}
+                                   />
+
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                             <label className={labelClass}>Latitude</label>
+                                             <input
+                                                  type="number"
+                                                  step="any"
+                                                  value={mapCardLat}
+                                                  onChange={(e) => setMapCardLat(e.target.value)}
+                                                  className={inputClass}
+                                                  placeholder="e.g. 28.6279"
+                                             />
+                                        </div>
+                                        <div>
+                                             <label className={labelClass}>Longitude</label>
+                                             <input
+                                                  type="number"
+                                                  step="any"
+                                                  value={mapCardLng}
+                                                  onChange={(e) => setMapCardLng(e.target.value)}
+                                                  className={inputClass}
+                                                  placeholder="e.g. 77.1419"
+                                             />
+                                        </div>
+                                   </div>
+                              </div>
+
+                              {/* Optional Fallback Image */}
+                              <details className="pb-4 border-b border-gray-100">
+                                   <summary className="text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer select-none">
+                                        Fallback Static Map Image (Optional)
+                                   </summary>
+                                   <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center mt-3">
                                         <div className="h-24 w-40 rounded-xl bg-gray-900 border border-gray-200 flex items-center justify-center overflow-hidden shrink-0">
                                              {mapImageFile ? (
                                                   <img src={URL.createObjectURL(mapImageFile)} className="w-full h-full object-cover" alt="Map Preview" />
@@ -536,7 +607,7 @@ export default function ContactData() {
                                              />
                                         </div>
                                    </div>
-                              </div>
+                              </details>
 
                               {/* Floating Card Details */}
                               <div className="space-y-4">
@@ -587,11 +658,19 @@ export default function ContactData() {
                                                   />
                                              </div>
                                              <div>
-                                                  <label className={labelClass}>Google Maps Link (Optional)</label>
+                                                  <label className={labelClass}>Google Maps Link (Optional — auto-extracts pin if link has coords)</label>
                                                   <input
                                                        type="url"
                                                        value={mapCardLink}
-                                                       onChange={(e) => setMapCardLink(e.target.value)}
+                                                       onChange={(e) => {
+                                                            const nextUrl = e.target.value;
+                                                            setMapCardLink(nextUrl);
+                                                            const parsed = extractCoordsFromGoogleMapsUrl(nextUrl);
+                                                            if (parsed) {
+                                                                 setMapCardLat(String(parsed.lat));
+                                                                 setMapCardLng(String(parsed.lng));
+                                                            }
+                                                       }}
                                                        className={inputClass}
                                                        placeholder="https://maps.google.com/..."
                                                   />
@@ -602,17 +681,24 @@ export default function ContactData() {
 
                               {/* Live Preview */}
                               <div className="pt-4 border-t border-gray-100 space-y-2">
-                                   <label className={labelClass}>Live Preview</label>
-                                   <div className="relative rounded-2xl overflow-hidden bg-gray-900 min-h-72 flex items-center justify-center">
-                                        {(mapImageFile || mapImage) ? (
-                                             <img
-                                                  src={mapImageFile ? URL.createObjectURL(mapImageFile) : mapImage}
-                                                  className="w-full h-72 object-cover"
-                                                  alt="Map Live Preview"
-                                             />
-                                        ) : (
-                                             <div className="text-xs text-gray-400">Upload a map image above to preview it here</div>
-                                        )}
+                                   <label className={labelClass}>Live Google Map Preview</label>
+                                   <div className="relative rounded-2xl overflow-hidden bg-gray-100 min-h-80 flex items-center justify-center border border-gray-200">
+                                        {(() => {
+                                             const hasCoords = mapCardLat !== "" && mapCardLng !== "" && Number.isFinite(Number(mapCardLat)) && Number.isFinite(Number(mapCardLng));
+                                             const query = hasCoords
+                                                  ? `${Number(mapCardLat)},${Number(mapCardLng)}`
+                                                  : (mapCardAddress || mapCardTitle || "Naraina Vihar, New Delhi").replace(/\s+/g, " ").trim();
+                                             return (
+                                                  <iframe
+                                                       title="Contact Map Live Preview"
+                                                       src={`https://maps.google.com/maps?q=${encodeURIComponent(query)}&z=16&output=embed`}
+                                                       width="100%"
+                                                       height="320"
+                                                       style={{ width: "100%", height: "320px", border: 0 }}
+                                                       className="w-full h-80 border-0 block"
+                                                  />
+                                             );
+                                        })()}
 
                                         {mapCardEnabled && (
                                              <div className="absolute top-4 left-4 w-72 bg-[#FFD200] text-[#141414] rounded-xl p-4 shadow-xl border border-black/10">

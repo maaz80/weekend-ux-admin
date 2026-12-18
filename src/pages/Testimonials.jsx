@@ -20,6 +20,9 @@ export default function Testimonials() {
      const [rating, setRating] = useState("5");
      const [avatar, setAvatar] = useState(null);
      const [editingId, setEditingId] = useState(null);
+     const [homeTestimonialsConf, setHomeTestimonialsConf] = useState({});
+     const [reviewCountInput, setReviewCountInput] = useState("");
+     const [savingCount, setSavingCount] = useState(false);
 
      const ratingSummary = useMemo(() => {
           const count = testimonials.length;
@@ -53,9 +56,57 @@ export default function Testimonials() {
           }
      };
 
+     const fetchHomeTestimonialSettings = async () => {
+          try {
+               const res = await fetch(`${API}/home`);
+               if (res.ok) {
+                    const homeData = await res.json();
+                    const conf = homeData?.testimonials || {};
+                    setHomeTestimonialsConf(conf);
+                    setReviewCountInput(conf.ratingCountText || "");
+               }
+          } catch (err) {
+               console.error("Error fetching review count config:", err);
+          }
+     };
+
      useEffect(() => {
           fetchTestimonials();
+          fetchHomeTestimonialSettings();
      }, []);
+
+     const handleSaveReviewCount = async (e) => {
+          e.preventDefault();
+          if (savingCount) return;
+          setSavingCount(true);
+          try {
+               const res = await fetch(`${API}/home`, {
+                    method: "PUT",
+                    headers: {
+                         "Content-Type": "application/json",
+                         "Authorization": `Bearer ${getAdminToken()}`
+                    },
+                    body: JSON.stringify({
+                         testimonials: {
+                              ...homeTestimonialsConf,
+                              ratingCountText: reviewCountInput.trim(),
+                         }
+                    })
+               });
+               if (res.ok) {
+                    const updated = await res.json();
+                    setHomeTestimonialsConf(updated?.testimonials || {});
+                    showToast("Review count updated!", "success");
+               } else {
+                    const err = await res.json().catch(() => ({}));
+                    showToast(err.error || "Failed to update review count.", "error");
+               }
+          } catch {
+               showToast("Error updating review count.", "error");
+          } finally {
+               setSavingCount(false);
+          }
+     };
 
      const openAddModal = () => {
           setEditingId(null);
@@ -177,6 +228,32 @@ export default function Testimonials() {
                               Add Testimonial
                          </button>
                     </div>
+
+                    {/* Displayed Review Count Setting (User Pill) */}
+                    <form
+                         onSubmit={handleSaveReviewCount}
+                         className="mb-6 bg-white rounded-2xl p-4 sm:p-5 border border-gray-200/80 shadow-xs flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+                    >
+                         <div className="flex-1 max-w-md space-y-1">
+                              <label className={labelClass}>
+                                   Displayed Google Review Count (User Side)
+                              </label>
+                              <input
+                                   type="text"
+                                   value={reviewCountInput}
+                                   onChange={(e) => setReviewCountInput(e.target.value)}
+                                   placeholder="e.g. 55+ reviews (or 120+)"
+                                   className={inputClass}
+                              />
+                         </div>
+                         <button
+                              type="submit"
+                              disabled={savingCount}
+                              className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+                         >
+                              {savingCount ? "Saving..." : "Save Review Count"}
+                         </button>
+                    </form>
 
                     {loading ? (
                          <div className="h-64 rounded-2xl border border-gray-200 bg-white flex flex-col items-center justify-center text-gray-400 shadow-sm">
