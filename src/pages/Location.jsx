@@ -107,6 +107,7 @@ function renderHighlightPreviewIcon(iconName) {
 }
 
 const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3000/api";
+const EXPLICIT_NONE_TEMPLATE = "__none__";
 
 const getErrorMessage = async (res, fallback) => {
      const data = await res.json().catch(() => ({}));
@@ -209,8 +210,6 @@ export default function Locations() {
           description: "",
           topItems: DEFAULT_KEY_DETAILS_TOP_ITEMS,
           metaItems: DEFAULT_KEY_DETAILS_META_ITEMS,
-          ctaTitle: "Not sure if it's right for you?",
-          ctaSubtitle: "Attend a free demo class first.",
           ctaButtonText: "Book a free demo",
           ctaButtonLink: "",
           phoneButtonText: "Call +91 95992 72764",
@@ -450,10 +449,40 @@ export default function Locations() {
                     : []
           );
           setSelectedHighlightSourceId("");
-          setItemTrainerTemplateId(item?.trainerTemplateId || "");
-          setItemCurriculumTemplateId(item?.curriculumTemplateId || "");
-          setItemKeyDetailsTemplateId(item?.keyDetailsTemplateId || "");
-          setItemEditorialTemplateId(item?.editorialTemplateId || "");
+
+          const resolveAutoTemplateId = (field, templatesList) => {
+               const validSet = new Set((templatesList || []).map((t) => String(t._id)));
+               const counts = new Map();
+               for (const loc of locations) {
+                    for (const it of loc.items || []) {
+                         const val = String(it?.[field] || "").trim();
+                         if (val && val !== EXPLICIT_NONE_TEMPLATE && validSet.has(val)) {
+                              counts.set(val, (counts.get(val) || 0) + 1);
+                         }
+                    }
+               }
+               let bestId = "";
+               let bestCount = 0;
+               for (const [tplId, count] of counts.entries()) {
+                    if (count > bestCount) {
+                         bestCount = count;
+                         bestId = tplId;
+                    }
+               }
+               return bestId;
+          };
+
+          const getInitialTemplateValue = (rawValue, field, templatesList) => {
+               const trimmed = String(rawValue || "").trim();
+               if (trimmed === EXPLICIT_NONE_TEMPLATE) return EXPLICIT_NONE_TEMPLATE;
+               if (trimmed && templatesList.some((t) => t._id === trimmed)) return trimmed;
+               return resolveAutoTemplateId(field, templatesList);
+          };
+
+          setItemTrainerTemplateId(getInitialTemplateValue(item?.trainerTemplateId, "trainerTemplateId", trainerTemplates));
+          setItemCurriculumTemplateId(getInitialTemplateValue(item?.curriculumTemplateId, "curriculumTemplateId", curriculumTemplates));
+          setItemKeyDetailsTemplateId(getInitialTemplateValue(item?.keyDetailsTemplateId, "keyDetailsTemplateId", keyDetailsTemplates));
+          setItemEditorialTemplateId(getInitialTemplateValue(item?.editorialTemplateId, "editorialTemplateId", editorialTemplates));
      };
 
      const saveItem = async () => {
@@ -744,8 +773,6 @@ export default function Locations() {
                          value: it.value || "",
                     }))
                     : DEFAULT_KEY_DETAILS_META_ITEMS.map((d) => ({ ...d })),
-               ctaTitle: tpl?.ctaTitle ?? "Not sure if it's right for you?",
-               ctaSubtitle: tpl?.ctaSubtitle ?? "Attend a free demo class first.",
                ctaButtonText: tpl?.ctaButtonText || "Book a free demo",
                ctaButtonLink: tpl?.ctaButtonLink || "",
                phoneButtonText: tpl?.phoneButtonText || "Call +91 95992 72764",
@@ -1076,7 +1103,11 @@ export default function Locations() {
                                                             <p className="text-xs text-slate-500 mt-1 font-mono">
                                                                  Slug: {item.hero?.[0]?.slug || "No Slug"}
                                                             </p>
-                                                            {item.trainerTemplateId && (() => {
+                                                            {item.trainerTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                                 <span className="inline-block mt-1.5 mr-1.5 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500">
+                                                                      Trainer: Hidden
+                                                                 </span>
+                                                            ) : item.trainerTemplateId && (() => {
                                                                  const assigned = trainerTemplates.find((t) => t._id === item.trainerTemplateId);
                                                                  return assigned ? (
                                                                       <span className="inline-block mt-1.5 mr-1.5 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
@@ -1084,7 +1115,11 @@ export default function Locations() {
                                                                       </span>
                                                                  ) : null;
                                                             })()}
-                                                            {item.keyDetailsTemplateId && (() => {
+                                                            {item.keyDetailsTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                                 <span className="inline-block mt-1.5 mr-1.5 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500">
+                                                                      Key Details: Hidden
+                                                                 </span>
+                                                            ) : item.keyDetailsTemplateId && (() => {
                                                                  const assignedKd = keyDetailsTemplates.find((k) => k._id === item.keyDetailsTemplateId);
                                                                  return assignedKd ? (
                                                                       <span className="inline-block mt-1.5 mr-1.5 px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-semibold text-indigo-800">
@@ -1092,7 +1127,11 @@ export default function Locations() {
                                                                       </span>
                                                                  ) : null;
                                                             })()}
-                                                            {item.curriculumTemplateId && (() => {
+                                                            {item.curriculumTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                                 <span className="inline-block mt-1.5 mr-1.5 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500">
+                                                                      Curriculum: Hidden
+                                                                 </span>
+                                                            ) : item.curriculumTemplateId && (() => {
                                                                  const assignedCur = curriculumTemplates.find((c) => c._id === item.curriculumTemplateId);
                                                                  return assignedCur ? (
                                                                       <span className="inline-block mt-1.5 mr-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
@@ -1100,7 +1139,11 @@ export default function Locations() {
                                                                       </span>
                                                                  ) : null;
                                                             })()}
-                                                            {item.editorialTemplateId && (() => {
+                                                            {item.editorialTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                                 <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500">
+                                                                      Credits: Hidden
+                                                                 </span>
+                                                            ) : item.editorialTemplateId && (() => {
                                                                  const assignedEd = editorialTemplates.find((ed) => ed._id === item.editorialTemplateId);
                                                                  return assignedEd ? (
                                                                       <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-[11px] font-semibold text-slate-800">
@@ -1460,7 +1503,7 @@ export default function Locations() {
                                                             <div>
                                                                  <h4 className="text-sm font-bold text-slate-800">Assign Trainer Template</h4>
                                                                  <p className="text-xs text-slate-500 mt-0.5">
-                                                                      Select one of the trainer templates created on the Location Manager page to display below Testimonials.
+                                                                      Select a trainer template created on the Location Manager page. Saving it here will also auto-select it for all empty location pages.
                                                                  </p>
                                                             </div>
                                                             <select
@@ -1468,7 +1511,8 @@ export default function Locations() {
                                                                  onChange={(e) => setItemTrainerTemplateId(e.target.value)}
                                                                  className={`${inputClass} cursor-pointer bg-white`}
                                                             >
-                                                                 <option value="">-- None (Hide trainer section on this page) --</option>
+                                                                 <option value="">-- Empty (Auto-select from other pages if set) --</option>
+                                                                 <option value={EXPLICIT_NONE_TEMPLATE}>-- None (Hide trainer section on this page) --</option>
                                                                  {trainerTemplates.map((tpl) => (
                                                                       <option key={tpl._id} value={tpl._id}>
                                                                            {tpl.name}{tpl.role ? ` — ${tpl.role}` : ""}
@@ -1501,6 +1545,10 @@ export default function Locations() {
                                                                       )}
                                                                  </div>
                                                             </div>
+                                                       ) : itemTrainerTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                            <p className="text-xs text-slate-500 italic">
+                                                                 Trainer section is explicitly hidden on this location page (auto-fill will skip this page).
+                                                            </p>
                                                        ) : (
                                                             <p className="text-xs text-slate-400 italic">
                                                                  No trainer template selected for this location page yet.
@@ -1518,7 +1566,7 @@ export default function Locations() {
                                                             <div>
                                                                  <h4 className="text-sm font-bold text-slate-800">Assign Curriculum Template</h4>
                                                                  <p className="text-xs text-slate-500 mt-0.5">
-                                                                      Select one of the Curriculum templates created on the Location Manager page to display after Trainer and above Key Details.
+                                                                      Select a Curriculum template created on the Location Manager page. Saving it here will also auto-select it for all empty location pages.
                                                                  </p>
                                                             </div>
                                                             <select
@@ -1526,7 +1574,8 @@ export default function Locations() {
                                                                  onChange={(e) => setItemCurriculumTemplateId(e.target.value)}
                                                                  className={`${inputClass} cursor-pointer bg-white`}
                                                             >
-                                                                 <option value="">-- None (Hide Curriculum section on this page) --</option>
+                                                                 <option value="">-- Empty (Auto-select from other pages if set) --</option>
+                                                                 <option value={EXPLICIT_NONE_TEMPLATE}>-- None (Hide Curriculum section on this page) --</option>
                                                                  {curriculumTemplates.map((tpl) => (
                                                                       <option key={tpl._id} value={tpl._id}>
                                                                            {tpl.templateName}{tpl.heading ? ` — ${tpl.heading}` : ""}
@@ -1552,6 +1601,10 @@ export default function Locations() {
                                                                       </div>
                                                                  )}
                                                             </div>
+                                                       ) : itemCurriculumTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                            <p className="text-xs text-slate-500 italic">
+                                                                 Curriculum section is explicitly hidden on this location page (auto-fill will skip this page).
+                                                            </p>
                                                        ) : (
                                                             <p className="text-xs text-slate-400 italic">
                                                                  No Curriculum template selected for this location page yet.
@@ -1569,7 +1622,7 @@ export default function Locations() {
                                                             <div>
                                                                  <h4 className="text-sm font-bold text-slate-800">Assign Key Details Template</h4>
                                                                  <p className="text-xs text-slate-500 mt-0.5">
-                                                                      Select one of the Key Details templates created on the Location Manager page to display below the Trainer Card.
+                                                                      Select a Key Details template created on the Location Manager page. Saving it here will also auto-select it for all empty location pages.
                                                                  </p>
                                                             </div>
                                                             <select
@@ -1577,7 +1630,8 @@ export default function Locations() {
                                                                  onChange={(e) => setItemKeyDetailsTemplateId(e.target.value)}
                                                                  className={`${inputClass} cursor-pointer bg-white`}
                                                             >
-                                                                 <option value="">-- None (Hide Key Details section on this page) --</option>
+                                                                 <option value="">-- Empty (Auto-select from other pages if set) --</option>
+                                                                 <option value={EXPLICIT_NONE_TEMPLATE}>-- None (Hide Key Details section on this page) --</option>
                                                                  {keyDetailsTemplates.map((tpl) => (
                                                                       <option key={tpl._id} value={tpl._id}>
                                                                            {tpl.templateName}{tpl.heading ? ` — ${tpl.heading}` : ""}
@@ -1611,6 +1665,10 @@ export default function Locations() {
                                                                       </div>
                                                                  )}
                                                             </div>
+                                                       ) : itemKeyDetailsTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                            <p className="text-xs text-slate-500 italic">
+                                                                 Key Details section is explicitly hidden on this location page (auto-fill will skip this page).
+                                                            </p>
                                                        ) : (
                                                             <p className="text-xs text-slate-400 italic">
                                                                  No Key Details template selected for this location page yet.
@@ -1628,7 +1686,7 @@ export default function Locations() {
                                                             <div>
                                                                  <h4 className="text-sm font-bold text-slate-800">Assign Written by &amp; Reviewed by Template</h4>
                                                                  <p className="text-xs text-slate-500 mt-0.5">
-                                                                      Select one of the Credits templates created on the Location Manager page to display at the very bottom above the footer.
+                                                                      Select a Credits template created on the Location Manager page. Saving it here will also auto-select it for all empty location pages.
                                                                  </p>
                                                             </div>
                                                             <select
@@ -1636,7 +1694,8 @@ export default function Locations() {
                                                                  onChange={(e) => setItemEditorialTemplateId(e.target.value)}
                                                                  className={`${inputClass} cursor-pointer bg-white`}
                                                             >
-                                                                 <option value="">-- None (Hide Written/Reviewed section on this page) --</option>
+                                                                 <option value="">-- Empty (Auto-select from other pages if set) --</option>
+                                                                 <option value={EXPLICIT_NONE_TEMPLATE}>-- None (Hide Written/Reviewed section on this page) --</option>
                                                                  {editorialTemplates.map((tpl) => (
                                                                       <option key={tpl._id} value={tpl._id}>
                                                                            {tpl.templateName}
@@ -1670,6 +1729,10 @@ export default function Locations() {
                                                                       </div>
                                                                  ))}
                                                             </div>
+                                                       ) : itemEditorialTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                            <p className="text-xs text-slate-500 italic">
+                                                                 Written by / Reviewed by section is explicitly hidden on this location page (auto-fill will skip this page).
+                                                            </p>
                                                        ) : (
                                                             <p className="text-xs text-slate-400 italic">
                                                                  No Written by / Reviewed by template selected for this location page yet.
@@ -2186,24 +2249,6 @@ export default function Locations() {
                                         <div className="border-t border-slate-200 pt-4 space-y-3">
                                              <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Bottom Action Bar</h4>
                                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                  <div>
-                                                       <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">CTA Title</label>
-                                                       <input
-                                                            value={keyDetailsForm.ctaTitle}
-                                                            onChange={(e) => setKeyDetailsForm((prev) => ({ ...prev, ctaTitle: e.target.value }))}
-                                                            placeholder="Not sure if it's right for you?"
-                                                            className={inputClass}
-                                                       />
-                                                  </div>
-                                                  <div>
-                                                       <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">CTA Subtitle</label>
-                                                       <input
-                                                            value={keyDetailsForm.ctaSubtitle}
-                                                            onChange={(e) => setKeyDetailsForm((prev) => ({ ...prev, ctaSubtitle: e.target.value }))}
-                                                            placeholder="Attend a free demo class first."
-                                                            className={inputClass}
-                                                       />
-                                                  </div>
                                                   <div>
                                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Demo Button Text</label>
                                                        <input

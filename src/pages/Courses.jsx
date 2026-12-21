@@ -8,6 +8,20 @@ import { HiOutlinePlus, HiOutlineTrash, HiOutlineMail, HiOutlineEye, HiOutlineEy
 import EmailTagInput from "../components/EmailTagInput.jsx";
 
 const API_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
+const EXPLICIT_NONE_TEMPLATE = "__none__";
+
+const DEFAULT_KEY_DETAILS_TOP_ITEMS = [
+     { icon: "FiClock", label: "DURATION", value: "5 Months", subtext: "120+ hrs live training" },
+     { icon: "FaIndianRupeeSign", label: "FEES", value: "₹XX,XXX", subtext: "EMI available" },
+     { icon: "FiMonitor", label: "MODE", value: "Live Online", subtext: "Recordings included" },
+     { icon: "FiCalendar", label: "TIMINGS", value: "Sat–Sun", subtext: "10 AM – 1 PM" },
+];
+
+const DEFAULT_KEY_DETAILS_META_ITEMS = [
+     { icon: "FiUsers", label: "Batch size", value: "8–10 students" },
+     { icon: "FiStar", label: "Tools", value: "Figma, Photoshop, Illustrator" },
+     { icon: "FiAward", label: "Certificate", value: "Included" },
+];
 
 export default function Courses() {
      const { showToast } = useToast();
@@ -96,6 +110,56 @@ export default function Courses() {
       const [trainersTitle, setTrainersTitle] = useState("");
       const [trainersSubtitle, setTrainersSubtitle] = useState("");
       const [trainersItems, setTrainersItems] = useState([]);
+
+      // Course Templates & Common Header States (Location-style)
+      const [courseTrainerTemplateId, setCourseTrainerTemplateId] = useState("");
+      const [courseKeyDetailsTemplateId, setCourseKeyDetailsTemplateId] = useState("");
+      const [courseEditorialTemplateId, setCourseEditorialTemplateId] = useState("");
+
+      const [templateManagerModal, setTemplateManagerModal] = useState(null); // "trainer" | "keyDetails" | "editorial" | null
+      const [loadingTemplateAction, setLoadingTemplateAction] = useState(null);
+
+      const [trainerTemplates, setTrainerTemplates] = useState([]);
+      const [trainerConfig, setTrainerConfig] = useState({ heading: "Meet Your Trainer", subheading: "" });
+      const [trainerModal, setTrainerModal] = useState(null);
+      const [trainerImageFile, setTrainerImageFile] = useState(null);
+      const [trainerForm, setTrainerForm] = useState({
+           name: "",
+           role: "",
+           image: "",
+           experience: "",
+           studentsTrained: "",
+           bio: "",
+           expertiseText: "",
+           linkedinUrl: "",
+           linkedinButtonText: "View LinkedIn",
+           demoButtonText: "Book a Demo Class",
+           demoButtonLink: "",
+      });
+
+      const [keyDetailsTemplates, setKeyDetailsTemplates] = useState([]);
+      const [keyDetailsModal, setKeyDetailsModal] = useState(null);
+      const [keyDetailsForm, setKeyDetailsForm] = useState({
+           templateName: "",
+           heading: "",
+           description: "",
+           topItems: DEFAULT_KEY_DETAILS_TOP_ITEMS,
+           metaItems: DEFAULT_KEY_DETAILS_META_ITEMS,
+           ctaButtonText: "Book a free demo",
+           ctaButtonLink: "",
+           phoneButtonText: "Call +91 95992 72764",
+           phoneNumber: "+919599272764",
+      });
+
+      const [editorialTemplates, setEditorialTemplates] = useState([]);
+      const [editorialModal, setEditorialModal] = useState(null);
+      const [writtenByAvatarFile, setWrittenByAvatarFile] = useState(null);
+      const [reviewedByAvatarFile, setReviewedByAvatarFile] = useState(null);
+      const [editorialForm, setEditorialForm] = useState({
+           templateName: "",
+           writtenBy: { avatar: "", name: "", designation: "", linkedinUrl: "", bio: "" },
+           reviewedBy: { avatar: "", name: "", designation: "", linkedinUrl: "", bio: "" },
+      });
 
       // Job Roles After Course Section States
       const [jobRolesTag, setJobRolesTag] = useState("");
@@ -426,8 +490,61 @@ export default function Courses() {
            }
       };
  
+      const fetchCourseTrainers = async () => {
+           try {
+                const res = await fetch(`${API_URL}/course-trainers`, {
+                     headers: {
+                          "Authorization": `Bearer ${getAdminToken()}`
+                     }
+                });
+                if (res.ok) {
+                     const data = await res.json();
+                     setTrainerTemplates(Array.isArray(data?.trainers) ? data.trainers : []);
+                     if (data?.config) {
+                          setTrainerConfig({
+                               heading: data.config.heading ?? "Meet Your Trainer",
+                               subheading: data.config.subheading ?? "",
+                          });
+                     }
+                }
+           } catch (err) {
+                console.error("Error fetching course trainer templates:", err);
+           }
+      };
+
+      const fetchCourseKeyDetailsTemplates = async () => {
+           try {
+                const res = await fetch(`${API_URL}/course-key-details`, {
+                     headers: { "Authorization": `Bearer ${getAdminToken()}` }
+                });
+                if (res.ok) {
+                     const data = await res.json();
+                     setKeyDetailsTemplates(Array.isArray(data) ? data : []);
+                }
+           } catch (err) {
+                console.error("Error fetching course key details templates:", err);
+           }
+      };
+
+      const fetchCourseEditorialTemplates = async () => {
+           try {
+                const res = await fetch(`${API_URL}/course-editorial`, {
+                     headers: { "Authorization": `Bearer ${getAdminToken()}` }
+                });
+                if (res.ok) {
+                     const data = await res.json();
+                     setEditorialTemplates(Array.isArray(data) ? data : []);
+                }
+           } catch (err) {
+                console.error("Error fetching course editorial templates:", err);
+           }
+      };
+
       useEffect(() => {
            fetchCourses();
+           fetchCourseTrainers();
+           fetchCourseKeyDetailsTemplates();
+           fetchCourseEditorialTemplates();
       }, []);
  
       const saveGlobalConfig = async () => {
@@ -538,6 +655,9 @@ export default function Courses() {
            setTrainersTitle("");
            setTrainersSubtitle("");
            setTrainersItems([]);
+           setCourseTrainerTemplateId("");
+           setCourseKeyDetailsTemplateId("");
+           setCourseEditorialTemplateId("");
            setJobRolesTag("");
            setJobRolesTitle("");
            setJobRolesDescription("");
@@ -578,8 +698,38 @@ export default function Courses() {
            setEditItem(null);
       };
  
+      const resolveAutoCourseTemplateId = (field, templatesList) => {
+           const validSet = new Set((templatesList || []).map((t) => String(t._id)));
+           const counts = new Map();
+           for (const c of courses) {
+                const val = String(c?.[field] || "").trim();
+                if (val && val !== EXPLICIT_NONE_TEMPLATE && validSet.has(val)) {
+                     counts.set(val, (counts.get(val) || 0) + 1);
+                }
+           }
+           let bestId = "";
+           let bestCount = 0;
+           for (const [tplId, count] of counts.entries()) {
+                if (count > bestCount) {
+                     bestCount = count;
+                     bestId = tplId;
+                }
+           }
+           return bestId;
+      };
+
+      const getInitialCourseTemplateValue = (rawValue, field, templatesList) => {
+           const trimmed = String(rawValue || "").trim();
+           if (trimmed === EXPLICIT_NONE_TEMPLATE) return EXPLICIT_NONE_TEMPLATE;
+           if (trimmed && templatesList.some((t) => t._id === trimmed)) return trimmed;
+           return resolveAutoCourseTemplateId(field, templatesList);
+      };
+
       const openUpload = () => {
            resetForm();
+           setCourseTrainerTemplateId(resolveAutoCourseTemplateId("trainerTemplateId", trainerTemplates));
+           setCourseKeyDetailsTemplateId(resolveAutoCourseTemplateId("keyDetailsTemplateId", keyDetailsTemplates));
+           setCourseEditorialTemplateId(resolveAutoCourseTemplateId("editorialTemplateId", editorialTemplates));
            setShowModal(true);
       };
  
@@ -616,6 +766,9 @@ export default function Courses() {
            setTrainersTitle(course.trainers?.title || "");
            setTrainersSubtitle(course.trainers?.subtitle || "");
            setTrainersItems(Array.isArray(course.trainers?.items) ? course.trainers.items : []);
+           setCourseTrainerTemplateId(getInitialCourseTemplateValue(course.trainerTemplateId, "trainerTemplateId", trainerTemplates));
+           setCourseKeyDetailsTemplateId(getInitialCourseTemplateValue(course.keyDetailsTemplateId, "keyDetailsTemplateId", keyDetailsTemplates));
+           setCourseEditorialTemplateId(getInitialCourseTemplateValue(course.editorialTemplateId, "editorialTemplateId", editorialTemplates));
            setJobRolesTag(course.jobRoles?.tag || "");
            setJobRolesTitle(course.jobRoles?.title || "");
            setJobRolesDescription(course.jobRoles?.description || "");
@@ -796,18 +949,6 @@ export default function Courses() {
              setSkillsYouWillLearnItems(prev => prev.map((item, idx) => idx === sIdx ? value : item));
         };
 
-        const addTrainerItem = () => {
-             setTrainersItems(prev => [...prev, { name: "", role: "", bio: "", rating: "4.9/5", students: "400+ Students", image: "", linkedin: "" }]);
-        };
-
-        const removeTrainerItem = (tIdx) => {
-             setTrainersItems(prev => prev.filter((_, idx) => idx !== tIdx));
-        };
-
-        const updateTrainerItemField = (tIdx, key, value) => {
-             setTrainersItems(prev => prev.map((item, idx) => idx === tIdx ? { ...item, [key]: value } : item));
-        };
-
         const addWhyChooseUsItem = () => {
              setWhyChooseUsItems(prev => [...prev, { title: "", description: "", iconName: "graduationCap", color: "blue" }]);
         };
@@ -844,7 +985,310 @@ export default function Courses() {
              setHiringPartnersItems(prev => prev.map((item, idx) => idx === pIdx ? { ...item, [key]: value } : item));
         };
 
-       const saveCourse = async () => {
+       const openTrainerModal = (trainer = null) => {
+           setTrainerModal({ trainer });
+           setTrainerImageFile(null);
+           setTrainerForm({
+                name: trainer?.name || "",
+                role: trainer?.role || "",
+                image: trainer?.image || "",
+                experience: trainer?.experience || "",
+                studentsTrained: trainer?.studentsTrained || "",
+                bio: trainer?.bio || "",
+                expertiseText: Array.isArray(trainer?.expertise) ? trainer.expertise.join(", ") : "",
+                linkedinUrl: trainer?.linkedinUrl || "",
+                linkedinButtonText: trainer?.linkedinButtonText || "View LinkedIn",
+                demoButtonText: trainer?.demoButtonText || "Book a Demo Class",
+                demoButtonLink: trainer?.demoButtonLink || "",
+           });
+      };
+
+      const saveTrainerTemplate = async () => {
+           if (loadingTemplateAction) return;
+           if (!trainerForm.name.trim()) {
+                showToast("Trainer name is required.", "error");
+                return;
+           }
+           setLoadingTemplateAction("trainer");
+           try {
+                const payload = {
+                     name: trainerForm.name.trim(),
+                     role: trainerForm.role.trim(),
+                     image: trainerForm.image || "",
+                     experience: trainerForm.experience.trim(),
+                     studentsTrained: trainerForm.studentsTrained.trim(),
+                     bio: trainerForm.bio.trim(),
+                     expertise: trainerForm.expertiseText
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                     linkedinUrl: trainerForm.linkedinUrl.trim(),
+                     linkedinButtonText: trainerForm.linkedinButtonText.trim() || "View LinkedIn",
+                     demoButtonText: trainerForm.demoButtonText.trim() || "Book a Demo Class",
+                     demoButtonLink: trainerForm.demoButtonLink.trim(),
+                };
+                const formData = new FormData();
+                formData.append("data", JSON.stringify(payload));
+                if (trainerImageFile) {
+                     formData.append("image", trainerImageFile);
+                }
+
+                const existingId = trainerModal?.trainer?._id;
+                const url = existingId
+                     ? `${API_URL}/course-trainers/${existingId}`
+                     : `${API_URL}/course-trainers`;
+                const res = await fetch(url, {
+                     method: existingId ? "PUT" : "POST",
+                     headers: { "Authorization": `Bearer ${getAdminToken()}` },
+                     body: formData,
+                });
+                const resData = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                     showToast(resData.error || "Trainer template save failed.", "error");
+                     return;
+                }
+                setTrainerModal(null);
+                await fetchCourseTrainers();
+                showToast("Trainer template saved!", "success");
+           } catch {
+                showToast("Error saving trainer template", "error");
+           } finally {
+                setLoadingTemplateAction(null);
+           }
+      };
+
+      const deleteTrainerTemplate = async (trainerId) => {
+           if (!window.confirm("Delete this trainer template? Any courses using it will unlink it.")) return;
+           try {
+                const res = await fetch(`${API_URL}/course-trainers/${trainerId}`, {
+                     method: "DELETE",
+                     headers: { "Authorization": `Bearer ${getAdminToken()}` },
+                });
+                const resData = await res.json().catch(() => ({}));
+                if (res.ok) {
+                     await Promise.all([fetchCourseTrainers(), fetchCourses()]);
+                     showToast("Trainer template deleted!", "success");
+                } else {
+                     showToast(resData.error || "Failed to delete trainer template", "error");
+                }
+           } catch {
+                showToast("Error deleting trainer template", "error");
+           }
+      };
+
+      const saveTrainerConfig = async () => {
+           if (loadingTemplateAction) return;
+           setLoadingTemplateAction("trainerConfig");
+           try {
+                const res = await fetch(`${API_URL}/course-trainer-config`, {
+                     method: "PUT",
+                     headers: {
+                          "Content-Type": "application/json",
+                          "Authorization": `Bearer ${getAdminToken()}`,
+                     },
+                     body: JSON.stringify(trainerConfig),
+                });
+                const resData = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                     showToast(resData.error || "Failed to save trainer header settings.", "error");
+                     return;
+                }
+                setTrainerConfig({
+                     heading: resData.heading ?? "Meet Your Trainer",
+                     subheading: resData.subheading ?? "",
+                });
+                showToast("Common trainer heading & subheading saved!", "success");
+           } catch {
+                showToast("Error saving trainer header settings", "error");
+           } finally {
+                setLoadingTemplateAction(null);
+           }
+      };
+
+      const openKeyDetailsModal = (tpl = null) => {
+           setKeyDetailsModal({ tpl });
+           setKeyDetailsForm({
+                templateName: tpl?.templateName || "",
+                heading: tpl?.heading || "UI UX Course: Key Details",
+                description: tpl?.description || "Duration, fees, mode and timings in one place.",
+                topItems: Array.isArray(tpl?.topItems) && tpl.topItems.length > 0
+                     ? tpl.topItems.map((it) => ({
+                          icon: it.icon || "",
+                          label: it.label || "",
+                          value: it.value || "",
+                          subtext: it.subtext || "",
+                     }))
+                     : DEFAULT_KEY_DETAILS_TOP_ITEMS.map((d) => ({ ...d })),
+                metaItems: Array.isArray(tpl?.metaItems) && tpl.metaItems.length > 0
+                     ? tpl.metaItems.map((it) => ({
+                          icon: it.icon || "",
+                          label: it.label || "",
+                          value: it.value || "",
+                     }))
+                     : DEFAULT_KEY_DETAILS_META_ITEMS.map((d) => ({ ...d })),
+                ctaButtonText: tpl?.ctaButtonText || "Book a free demo",
+                ctaButtonLink: tpl?.ctaButtonLink || "",
+                phoneButtonText: tpl?.phoneButtonText || "Call +91 95992 72764",
+                phoneNumber: tpl?.phoneNumber || "+919599272764",
+           });
+      };
+
+      const saveKeyDetailsTemplate = async () => {
+           if (loadingTemplateAction) return;
+           if (!keyDetailsForm.templateName.trim()) {
+                showToast("Template name is required.", "error");
+                return;
+           }
+           setLoadingTemplateAction("keyDetails");
+           try {
+                const existingId = keyDetailsModal?.tpl?._id;
+                const url = existingId
+                     ? `${API_URL}/course-key-details/${existingId}`
+                     : `${API_URL}/course-key-details`;
+                const res = await fetch(url, {
+                     method: existingId ? "PUT" : "POST",
+                     headers: {
+                          "Content-Type": "application/json",
+                          "Authorization": `Bearer ${getAdminToken()}`,
+                     },
+                     body: JSON.stringify(keyDetailsForm),
+                });
+                const resData = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                     showToast(resData.error || "Key details template save failed.", "error");
+                     return;
+                }
+                setKeyDetailsModal(null);
+                await fetchCourseKeyDetailsTemplates();
+                showToast("Key details template saved!", "success");
+           } catch {
+                showToast("Error saving key details template", "error");
+           } finally {
+                setLoadingTemplateAction(null);
+           }
+      };
+
+      const deleteKeyDetailsTemplate = async (templateId) => {
+           if (!window.confirm("Delete this Key Details template? Any courses using it will unlink it.")) return;
+           try {
+                const res = await fetch(`${API_URL}/course-key-details/${templateId}`, {
+                     method: "DELETE",
+                     headers: { "Authorization": `Bearer ${getAdminToken()}` },
+                });
+                const resData = await res.json().catch(() => ({}));
+                if (res.ok) {
+                     await Promise.all([fetchCourseKeyDetailsTemplates(), fetchCourses()]);
+                     showToast("Key details template deleted!", "success");
+                } else {
+                     showToast(resData.error || "Failed to delete key details template", "error");
+                }
+           } catch {
+                showToast("Error deleting key details template", "error");
+           }
+      };
+
+      const openEditorialModal = (tpl = null) => {
+           setEditorialModal({ tpl });
+           setWrittenByAvatarFile(null);
+           setReviewedByAvatarFile(null);
+           setEditorialForm({
+                templateName: tpl?.templateName || "",
+                writtenBy: {
+                     avatar: tpl?.writtenBy?.avatar || "",
+                     name: tpl?.writtenBy?.name || "",
+                     designation: tpl?.writtenBy?.designation || "",
+                     linkedinUrl: tpl?.writtenBy?.linkedinUrl || "",
+                     bio: tpl?.writtenBy?.bio || "",
+                },
+                reviewedBy: {
+                     avatar: tpl?.reviewedBy?.avatar || "",
+                     name: tpl?.reviewedBy?.name || "",
+                     designation: tpl?.reviewedBy?.designation || "",
+                     linkedinUrl: tpl?.reviewedBy?.linkedinUrl || "",
+                     bio: tpl?.reviewedBy?.bio || "",
+                },
+           });
+      };
+
+      const saveEditorialTemplate = async () => {
+           if (loadingTemplateAction) return;
+           if (!editorialForm.templateName.trim()) {
+                showToast("Template name is required.", "error");
+                return;
+           }
+           setLoadingTemplateAction("editorial");
+           try {
+                const payload = {
+                     templateName: editorialForm.templateName.trim(),
+                     writtenBy: {
+                          avatar: editorialForm.writtenBy.avatar || "",
+                          name: editorialForm.writtenBy.name.trim(),
+                          designation: editorialForm.writtenBy.designation.trim(),
+                          linkedinUrl: editorialForm.writtenBy.linkedinUrl.trim(),
+                          bio: editorialForm.writtenBy.bio.trim(),
+                     },
+                     reviewedBy: {
+                          avatar: editorialForm.reviewedBy.avatar || "",
+                          name: editorialForm.reviewedBy.name.trim(),
+                          designation: editorialForm.reviewedBy.designation.trim(),
+                          linkedinUrl: editorialForm.reviewedBy.linkedinUrl.trim(),
+                          bio: editorialForm.reviewedBy.bio.trim(),
+                     },
+                };
+
+                const formData = new FormData();
+                formData.append("data", JSON.stringify(payload));
+                if (writtenByAvatarFile) {
+                     formData.append("writtenByAvatar", writtenByAvatarFile);
+                }
+                if (reviewedByAvatarFile) {
+                     formData.append("reviewedByAvatar", reviewedByAvatarFile);
+                }
+
+                const existingId = editorialModal?.tpl?._id;
+                const url = existingId
+                     ? `${API_URL}/course-editorial/${existingId}`
+                     : `${API_URL}/course-editorial`;
+                const res = await fetch(url, {
+                     method: existingId ? "PUT" : "POST",
+                     headers: { "Authorization": `Bearer ${getAdminToken()}` },
+                     body: formData,
+                });
+                const resData = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                     showToast(resData.error || "Credits template save failed.", "error");
+                     return;
+                }
+                setEditorialModal(null);
+                await fetchCourseEditorialTemplates();
+                showToast("Credits template saved!", "success");
+           } catch {
+                showToast("Error saving credits template", "error");
+           } finally {
+                setLoadingTemplateAction(null);
+           }
+      };
+
+      const deleteEditorialTemplate = async (templateId) => {
+           if (!window.confirm("Delete this Credits template? Any courses using it will unlink it.")) return;
+           try {
+                const res = await fetch(`${API_URL}/course-editorial/${templateId}`, {
+                     method: "DELETE",
+                     headers: { "Authorization": `Bearer ${getAdminToken()}` },
+                });
+                const resData = await res.json().catch(() => ({}));
+                if (res.ok) {
+                     await Promise.all([fetchCourseEditorialTemplates(), fetchCourses()]);
+                     showToast("Credits template deleted!", "success");
+                } else {
+                     showToast(resData.error || "Failed to delete credits template", "error");
+                }
+           } catch {
+                showToast("Error deleting credits template", "error");
+           }
+      };
+
+      const saveCourse = async () => {
             setUploading(true);
             try {
                  const updatedCourse = {
@@ -882,6 +1326,9 @@ export default function Courses() {
                            title: skillsYouWillLearnTitle || "Skills you will learn",
                            skills: skillsYouWillLearnItems.filter(s => s && String(s).trim())
                       },
+                      trainerTemplateId: courseTrainerTemplateId || "",
+                      keyDetailsTemplateId: courseKeyDetailsTemplateId || "",
+                      editorialTemplateId: courseEditorialTemplateId || "",
                       trainers: {
                            title: trainersTitle || "Meet The Trainers",
                            subtitle: trainersSubtitle || "Get 1-on-1 mentorship and practical insights from active design leads and engineers at top companies.",
@@ -1155,23 +1602,45 @@ export default function Courses() {
                          <p className="text-sm text-gray-500 mt-1">Manage single-document courses and layout metadata.</p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                          <button
-                              onClick={() => openMeetModal("ALL")}
-                              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold px-5 py-2.5 rounded-xl shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer shrink-0"
+                              type="button"
+                              onClick={() => setTemplateManagerModal("trainer")}
+                              className="h-9 px-4 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center"
                          >
-                              <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping" />
-                              <span>🔵 Zoom Live Class</span>
+                              Trainer ({trainerTemplates.length})
                          </button>
-
                          <button
-                              onClick={openUpload}
-                              className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-md shadow-orange-200 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer shrink-0"
+                              type="button"
+                              onClick={() => setTemplateManagerModal("keyDetails")}
+                              className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center"
                          >
-                              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              Key Details ({keyDetailsTemplates.length})
+                         </button>
+                         <button
+                              type="button"
+                              onClick={() => setTemplateManagerModal("editorial")}
+                              className="h-9 px-4 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center"
+                         >
+                              Credits ({editorialTemplates.length})
+                         </button>
+                         <button
+                              type="button"
+                              onClick={() => openMeetModal("ALL")}
+                              className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5"
+                         >
+                              <span className="w-2 h-2 rounded-full bg-white animate-ping shrink-0" />
+                              <span>Zoom</span>
+                         </button>
+                         <button
+                              type="button"
+                              onClick={openUpload}
+                              className="h-9 px-4 bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5"
+                         >
+                              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
                               </svg>
-                              Add Course
+                              <span>Course</span>
                          </button>
                     </div>
                </div>
@@ -1244,6 +1713,44 @@ export default function Courses() {
                                                        <p className="text-xs text-gray-400 line-clamp-3 leading-normal">
                                                             {course.overview}
                                                        </p>
+                                                       <div className="flex flex-wrap gap-1.5">
+                                                            {course.trainerTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                                 <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500">
+                                                                      Trainer: Hidden
+                                                                 </span>
+                                                            ) : course.trainerTemplateId && (() => {
+                                                                 const assignedTrainer = trainerTemplates.find((t) => t._id === course.trainerTemplateId);
+                                                                 return assignedTrainer ? (
+                                                                      <span className="inline-block px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
+                                                                           Trainer: {assignedTrainer.name}
+                                                                      </span>
+                                                                 ) : null;
+                                                            })()}
+                                                            {course.keyDetailsTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                                 <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500">
+                                                                      Key Details: Hidden
+                                                                 </span>
+                                                            ) : course.keyDetailsTemplateId && (() => {
+                                                                 const assignedKd = keyDetailsTemplates.find((k) => k._id === course.keyDetailsTemplateId);
+                                                                 return assignedKd ? (
+                                                                      <span className="inline-block px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-semibold text-indigo-800">
+                                                                           Key Details: {assignedKd.templateName}
+                                                                      </span>
+                                                                 ) : null;
+                                                            })()}
+                                                            {course.editorialTemplateId === EXPLICIT_NONE_TEMPLATE ? (
+                                                                 <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-500">
+                                                                      Credits: Hidden
+                                                                 </span>
+                                                            ) : course.editorialTemplateId && (() => {
+                                                                 const assignedEd = editorialTemplates.find((ed) => ed._id === course.editorialTemplateId);
+                                                                 return assignedEd ? (
+                                                                      <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-[11px] font-semibold text-slate-800">
+                                                                           Credits: {assignedEd.templateName}
+                                                                      </span>
+                                                                 ) : null;
+                                                            })()}
+                                                       </div>
                                                   </div>
 
                                                   {/* Active Live Class Indicator */}
@@ -2085,129 +2592,237 @@ export default function Courses() {
                                         </div>
                                    </div>
 
-                                   {/* Meet The Trainers Config */}
+                                   {/* Assign Trainer Template (Location-style) */}
                                    <div className="space-y-4 bg-amber-50/50 p-4 sm:p-5 rounded-2xl border border-amber-200/70 text-left mt-4">
-                                        <div className="flex items-center justify-between border-b border-amber-200/60 pb-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/60 pb-3">
                                              <div>
                                                   <p className="text-xs font-bold text-gray-900 uppercase tracking-wider font-sans flex items-center gap-2">
-                                                       <span className="text-amber-500 text-sm">👨‍🏫</span> Meet The Trainers Section
+                                                       <span className="text-amber-500 text-sm">👨‍🏫</span> Trainer Template Card
                                                   </p>
                                                   <p className="text-[11px] text-gray-500 mt-0.5">
-                                                       Manage trainer profiles, roles, bios, ratings, photo image URLs, and LinkedIn links.
+                                                       Select a trainer template created on the Course Manager page. Saving it here will also auto-select it for all empty courses.
                                                   </p>
                                              </div>
                                              <button
                                                   type="button"
-                                                  onClick={addTrainerItem}
-                                                  className="inline-flex items-center gap-1 bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold px-3 py-1.5 rounded-lg border border-amber-300 transition-colors cursor-pointer shrink-0"
+                                                  onClick={() => setTemplateManagerModal("trainer")}
+                                                  className="inline-flex items-center gap-1 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
                                              >
-                                                  + Add Trainer Card
+                                                  Manage Trainer Templates ({trainerTemplates.length})
                                              </button>
                                         </div>
 
                                         <div className="space-y-3">
-                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                  <div className="space-y-1">
-                                                       <label className={labelClass}>Section Title</label>
-                                                       <input
-                                                            value={trainersTitle}
-                                                            onChange={(e) => setTrainersTitle(e.target.value)}
-                                                            placeholder="e.g. Meet The Trainers"
-                                                            className={inputClass}
-                                                       />
-                                                  </div>
-                                                  <div className="space-y-1">
-                                                       <label className={labelClass}>Section Subtitle</label>
-                                                       <input
-                                                            value={trainersSubtitle}
-                                                            onChange={(e) => setTrainersSubtitle(e.target.value)}
-                                                            placeholder="e.g. Get 1-on-1 mentorship from active leads..."
-                                                            className={inputClass}
-                                                       />
-                                                  </div>
-                                             </div>
+                                             <select
+                                                  value={courseTrainerTemplateId}
+                                                  onChange={(e) => setCourseTrainerTemplateId(e.target.value)}
+                                                  className={`${inputClass} cursor-pointer bg-white`}
+                                             >
+                                                  <option value="">-- Empty (Auto-select from other courses if set) --</option>
+                                                  <option value={EXPLICIT_NONE_TEMPLATE}>-- None (Hide trainer section on this course) --</option>
+                                                  {trainerTemplates.map((tpl) => (
+                                                       <option key={tpl._id} value={tpl._id}>
+                                                            {tpl.name}{tpl.role ? ` — ${tpl.role}` : ""}
+                                                       </option>
+                                                  ))}
+                                             </select>
 
-                                             <div className="space-y-3 pt-2">
-                                                  {trainersItems.map((trainer, tIdx) => (
-                                                       <div key={tIdx} className="bg-white p-4 rounded-xl border border-gray-200 space-y-3 relative group">
-                                                            <button
-                                                                 type="button"
-                                                                 onClick={() => removeTrainerItem(tIdx)}
-                                                                 className="absolute top-2.5 right-2.5 text-gray-400 hover:text-red-500 text-xs font-bold transition-colors cursor-pointer"
-                                                            >
-                                                                 ✕ Remove
-                                                            </button>
-
-                                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pr-12 sm:pr-0">
-                                                                 <div className="space-y-1 sm:col-span-3">
-                                                                      <label className="text-[11px] font-bold text-gray-500">Trainer Photo Image</label>
-                                                                      <ImageUploader
-                                                                           setImage={(file) => updateTrainerItemField(tIdx, "image", file)}
-                                                                           initialImage={trainer.image || null}
-                                                                      />
-                                                                 </div>
-                                                                 <div className="space-y-1">
-                                                                      <label className="text-[11px] font-bold text-gray-500">Trainer Name</label>
-                                                                      <input
-                                                                           value={trainer.name || ""}
-                                                                           onChange={(e) => updateTrainerItemField(tIdx, "name", e.target.value)}
-                                                                           placeholder="e.g. Mr. Manoj Pandey"
-                                                                           className="w-full h-9 px-3 border border-gray-300 rounded-lg focus:border-amber-500 focus:outline-none text-xs"
-                                                                      />
-                                                                 </div>
-                                                                 <div className="space-y-1">
-                                                                      <label className="text-[11px] font-bold text-gray-500">Role / Company Tag</label>
-                                                                      <input
-                                                                           value={trainer.role || ""}
-                                                                           onChange={(e) => updateTrainerItemField(tIdx, "role", e.target.value)}
-                                                                           placeholder="e.g. SENIOR ENGINEER @ GOOGLE"
-                                                                           className="w-full h-9 px-3 border border-gray-300 rounded-lg focus:border-amber-500 focus:outline-none text-xs uppercase"
-                                                                      />
-                                                                 </div>
-                                                                 <div className="space-y-1 sm:col-span-2">
-                                                                      <label className="text-[11px] font-bold text-gray-500">Bio / Credentials</label>
-                                                                      <input
-                                                                           value={trainer.bio || ""}
-                                                                           onChange={(e) => updateTrainerItemField(tIdx, "bio", e.target.value)}
-                                                                           placeholder="UI/UX & Design Systems lead with 10+ years experience..."
-                                                                           className="w-full h-9 px-3 border border-gray-300 rounded-lg focus:border-amber-500 focus:outline-none text-xs"
-                                                                      />
-                                                                 </div>
-                                                                 <div className="space-y-1">
-                                                                      <label className="text-[11px] font-bold text-gray-500">Rating & Students</label>
-                                                                      <div className="grid grid-cols-2 gap-1.5">
-                                                                           <input
-                                                                                value={trainer.rating || ""}
-                                                                                onChange={(e) => updateTrainerItemField(tIdx, "rating", e.target.value)}
-                                                                                placeholder="4.9/5"
-                                                                                className="w-full h-9 px-2 border border-gray-300 rounded-lg focus:border-amber-500 focus:outline-none text-xs"
-                                                                           />
-                                                                           <input
-                                                                                value={trainer.students || ""}
-                                                                                onChange={(e) => updateTrainerItemField(tIdx, "students", e.target.value)}
-                                                                                placeholder="400+ Students"
-                                                                                className="w-full h-9 px-2 border border-gray-300 rounded-lg focus:border-amber-500 focus:outline-none text-xs"
-                                                                           />
+                                             {(() => {
+                                                  const selectedTpl = trainerTemplates.find((t) => t._id === courseTrainerTemplateId);
+                                                  if (selectedTpl) {
+                                                       return (
+                                                            <div className="border border-amber-200 rounded-xl p-4 bg-white flex flex-col sm:flex-row gap-4 items-start">
+                                                                 {selectedTpl.image && (
+                                                                      <img src={selectedTpl.image} alt={selectedTpl.name} className="w-24 h-28 rounded-lg object-cover object-top shrink-0 bg-slate-100" />
+                                                                 )}
+                                                                 <div className="space-y-1.5 min-w-0">
+                                                                      <h5 className="font-bold text-slate-900 text-base">{selectedTpl.name}</h5>
+                                                                      {selectedTpl.role && <p className="text-xs font-medium text-slate-500">{selectedTpl.role}</p>}
+                                                                      <div className="flex flex-wrap gap-3 text-xs text-slate-600">
+                                                                           {selectedTpl.experience && <span>{selectedTpl.experience}</span>}
+                                                                           {selectedTpl.studentsTrained && <span>{selectedTpl.studentsTrained}</span>}
                                                                       </div>
-                                                                 </div>
-                                                                 <div className="space-y-1 sm:col-span-3">
-                                                                      <label className="text-[11px] font-bold text-gray-500">LinkedIn Profile Link</label>
-                                                                      <input
-                                                                           value={trainer.linkedin || ""}
-                                                                           onChange={(e) => updateTrainerItemField(tIdx, "linkedin", e.target.value)}
-                                                                           placeholder="https://linkedin.com/in/username"
-                                                                           className="w-full h-9 px-3 border border-gray-300 rounded-lg focus:border-amber-500 focus:outline-none text-xs"
-                                                                      />
+                                                                      {selectedTpl.bio && <p className="text-xs text-slate-500 line-clamp-2">{selectedTpl.bio}</p>}
+                                                                      {Array.isArray(selectedTpl.expertise) && selectedTpl.expertise.length > 0 && (
+                                                                           <div className="flex flex-wrap gap-1.5 pt-1">
+                                                                                {selectedTpl.expertise.map((skill, idx) => (
+                                                                                     <span key={idx} className="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-medium text-slate-700">
+                                                                                          {skill}
+                                                                                     </span>
+                                                                                ))}
+                                                                           </div>
+                                                                      )}
                                                                  </div>
                                                             </div>
-                                                       </div>
-                                                  ))}
-                                                  {trainersItems.length === 0 && (
-                                                       <p className="text-xs text-gray-400 text-center py-3 bg-white rounded-xl border border-dashed border-gray-200">
-                                                            No custom trainer cards added yet. Default trainers (Google, Microsoft, Amazon leads) will be displayed. Click "+ Add Trainer Card" above to customize.
+                                                       );
+                                                  }
+                                                  if (courseTrainerTemplateId === EXPLICIT_NONE_TEMPLATE) {
+                                                       return (
+                                                            <p className="text-xs text-slate-500 italic">
+                                                                 Trainer section is explicitly hidden on this course page (auto-fill will skip this course).
+                                                            </p>
+                                                       );
+                                                  }
+                                                  return (
+                                                       <p className="text-xs text-slate-400 italic">
+                                                            No trainer template selected for this course yet.
                                                        </p>
-                                                  )}
+                                                  );
+                                             })()}
+                                        </div>
+                                   </div>
+
+                                   {/* Assign Key Details Template (Location-style) */}
+                                   <div className="space-y-4 bg-indigo-50/50 p-4 sm:p-5 rounded-2xl border border-indigo-200/70 text-left mt-4">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200/60 pb-3">
+                                             <div>
+                                                  <p className="text-xs font-bold text-gray-900 uppercase tracking-wider font-sans flex items-center gap-2">
+                                                       <span className="text-indigo-600 text-sm">🗂️</span> Key Details Template Card
+                                                  </p>
+                                                  <p className="text-[11px] text-gray-500 mt-0.5">
+                                                       Select a Key Details template created on the Course Manager page. Saving it here will also auto-select it for all empty courses.
+                                                  </p>
                                              </div>
+                                             <button
+                                                  type="button"
+                                                  onClick={() => setTemplateManagerModal("keyDetails")}
+                                                  className="inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
+                                             >
+                                                  Manage Key Details ({keyDetailsTemplates.length})
+                                             </button>
+                                        </div>
+
+                                        <div className="space-y-3">
+                                             <select
+                                                  value={courseKeyDetailsTemplateId}
+                                                  onChange={(e) => setCourseKeyDetailsTemplateId(e.target.value)}
+                                                  className={`${inputClass} cursor-pointer bg-white`}
+                                             >
+                                                  <option value="">-- Empty (Auto-select from other courses if set) --</option>
+                                                  <option value={EXPLICIT_NONE_TEMPLATE}>-- None (Hide Key Details section on this course) --</option>
+                                                  {keyDetailsTemplates.map((tpl) => (
+                                                       <option key={tpl._id} value={tpl._id}>
+                                                            {tpl.templateName}{tpl.heading ? ` — ${tpl.heading}` : ""}
+                                                       </option>
+                                                  ))}
+                                             </select>
+
+                                             {(() => {
+                                                  const selectedKd = keyDetailsTemplates.find((t) => t._id === courseKeyDetailsTemplateId);
+                                                  if (selectedKd) {
+                                                       return (
+                                                            <div className="border border-indigo-200 rounded-xl p-4 bg-white space-y-3">
+                                                                 <div>
+                                                                      <h5 className="font-bold text-slate-900 text-base">{selectedKd.heading || selectedKd.templateName}</h5>
+                                                                      {selectedKd.description && <p className="text-xs text-slate-500 mt-0.5">{selectedKd.description}</p>}
+                                                                 </div>
+                                                                 {Array.isArray(selectedKd.topItems) && selectedKd.topItems.length > 0 && (
+                                                                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                                                           {selectedKd.topItems.map((it, idx) => (
+                                                                                <div key={idx} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                                                                                     <span className="text-[10px] font-bold uppercase text-slate-400 block">{it.label}</span>
+                                                                                     <span className="text-xs font-bold text-slate-900 block mt-0.5">{it.value}</span>
+                                                                                     {it.subtext && <span className="text-[11px] text-slate-500 block">{it.subtext}</span>}
+                                                                                </div>
+                                                                           ))}
+                                                                      </div>
+                                                                 )}
+                                                            </div>
+                                                       );
+                                                  }
+                                                  if (courseKeyDetailsTemplateId === EXPLICIT_NONE_TEMPLATE) {
+                                                       return (
+                                                            <p className="text-xs text-slate-500 italic">
+                                                                 Key Details section is explicitly hidden on this course page (auto-fill will skip this course).
+                                                            </p>
+                                                       );
+                                                  }
+                                                  return (
+                                                       <p className="text-xs text-slate-400 italic">
+                                                            No Key Details template selected for this course yet.
+                                                       </p>
+                                                  );
+                                             })()}
+                                        </div>
+                                   </div>
+
+                                   {/* Assign Editorial / Credits Template (Location-style) */}
+                                   <div className="space-y-4 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200 text-left mt-4">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                                             <div>
+                                                  <p className="text-xs font-bold text-gray-900 uppercase tracking-wider font-sans flex items-center gap-2">
+                                                       <span className="text-amber-600 text-sm">✍️</span> Written by &amp; Reviewed by (Credits)
+                                                  </p>
+                                                  <p className="text-[11px] text-gray-500 mt-0.5">
+                                                       Select a Credits template to display at the very bottom above the footer. Saving it here will also auto-select it for all empty courses.
+                                                  </p>
+                                             </div>
+                                             <button
+                                                  type="button"
+                                                  onClick={() => setTemplateManagerModal("editorial")}
+                                                  className="inline-flex items-center gap-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
+                                             >
+                                                  Manage Credits ({editorialTemplates.length})
+                                             </button>
+                                        </div>
+
+                                        <div className="space-y-3">
+                                             <select
+                                                  value={courseEditorialTemplateId}
+                                                  onChange={(e) => setCourseEditorialTemplateId(e.target.value)}
+                                                  className={`${inputClass} cursor-pointer bg-white`}
+                                             >
+                                                  <option value="">-- Empty (Auto-select from other courses if set) --</option>
+                                                  <option value={EXPLICIT_NONE_TEMPLATE}>-- None (Hide Written/Reviewed section on this course) --</option>
+                                                  {editorialTemplates.map((tpl) => (
+                                                       <option key={tpl._id} value={tpl._id}>
+                                                            {tpl.templateName}
+                                                            {tpl.writtenBy?.name ? ` — ${tpl.writtenBy.name}` : ""}
+                                                            {tpl.reviewedBy?.name ? ` & ${tpl.reviewedBy.name}` : ""}
+                                                       </option>
+                                                  ))}
+                                             </select>
+
+                                             {(() => {
+                                                  const selectedEd = editorialTemplates.find((t) => t._id === courseEditorialTemplateId);
+                                                  if (selectedEd) {
+                                                       return (
+                                                            <div className="border border-slate-200 rounded-xl p-4 bg-white grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                                 {[
+                                                                      { label: "Written by", person: selectedEd.writtenBy },
+                                                                      { label: "Reviewed by", person: selectedEd.reviewedBy },
+                                                                 ].map(({ label, person }, idx) => (
+                                                                      <div key={idx} className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
+                                                                           {person?.avatar ? (
+                                                                                <img src={person.avatar} alt={person.name} className="w-11 h-11 rounded-full object-cover shrink-0 bg-slate-200" />
+                                                                           ) : (
+                                                                                <div className="w-11 h-11 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm shrink-0">
+                                                                                     {(person?.name || label.charAt(0)).charAt(0).toUpperCase()}
+                                                                                </div>
+                                                                           )}
+                                                                           <div className="min-w-0">
+                                                                                <span className="text-[11px] text-slate-500 block">{label}</span>
+                                                                                <p className="text-sm font-bold text-slate-900 truncate">{person?.name || "—"}</p>
+                                                                                {person?.designation && <p className="text-xs text-slate-600 truncate">{person.designation}</p>}
+                                                                           </div>
+                                                                      </div>
+                                                                 ))}
+                                                            </div>
+                                                       );
+                                                  }
+                                                  if (courseEditorialTemplateId === EXPLICIT_NONE_TEMPLATE) {
+                                                       return (
+                                                            <p className="text-xs text-slate-500 italic">
+                                                                 Written by / Reviewed by section is explicitly hidden on this course page (auto-fill will skip this course).
+                                                            </p>
+                                                       );
+                                                  }
+                                                  return (
+                                                       <p className="text-xs text-slate-400 italic">
+                                                            No Written by / Reviewed by template selected for this course yet.
+                                                       </p>
+                                                  );
+                                             })()}
                                         </div>
                                    </div>
 
@@ -3443,6 +4058,754 @@ export default function Courses() {
                                         </button>
                                    </div>
                               </form>
+                         </div>
+                    </div>
+               )}
+
+               {/* Unified Course Template Manager Modal (Trainer / Curriculum / Key Details / Credits) */}
+               {templateManagerModal && (
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-start z-50 p-4 overflow-y-auto">
+                         <div className="bg-white rounded-2xl w-full max-w-5xl shadow-2xl my-6 overflow-hidden">
+                              <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                                   <div>
+                                        <h3 className="text-xl font-bold text-slate-900">
+                                             {templateManagerModal === "trainer"
+                                                  ? "Trainer Templates & Common Header"
+                                                  : templateManagerModal === "keyDetails"
+                                                       ? "Key Details Templates"
+                                                       : "Written by & Reviewed by Templates"}
+                                        </h3>
+                                        <p className="text-xs text-slate-500 mt-0.5">
+                                             {templateManagerModal === "trainer"
+                                                  ? "Manage reusable trainer cards and common section heading/subheading for Course Details pages."
+                                                  : templateManagerModal === "keyDetails"
+                                                       ? "Manage reusable Key Details templates for Course Details pages."
+                                                       : "Manage reusable Written by & Reviewed by credit templates shown above the footer."}
+                                        </p>
+                                   </div>
+                                   <div className="flex items-center gap-2.5">
+                                        <button
+                                             type="button"
+                                             onClick={() => {
+                                                  if (templateManagerModal === "trainer") openTrainerModal();
+                                                  else if (templateManagerModal === "keyDetails") openKeyDetailsModal();
+                                                  else openEditorialModal();
+                                             }}
+                                             className="px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-lg hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
+                                        >
+                                             + Create New
+                                        </button>
+                                        <button
+                                             type="button"
+                                             onClick={() => setTemplateManagerModal(null)}
+                                             className="px-4 py-2 text-slate-600 bg-slate-100 text-xs font-semibold rounded-lg hover:bg-slate-200 cursor-pointer"
+                                        >
+                                             Close
+                                        </button>
+                                   </div>
+                              </div>
+
+                              <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+                                   {templateManagerModal === "trainer" && (
+                                        <>
+                                             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                                                  <div className="md:col-span-4">
+                                                       <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                                                            Common Section Heading
+                                                       </label>
+                                                       <input
+                                                            value={trainerConfig.heading}
+                                                            onChange={(e) => setTrainerConfig((prev) => ({ ...prev, heading: e.target.value }))}
+                                                            placeholder="e.g. Meet Your Trainer"
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                                  <div className="md:col-span-6">
+                                                       <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                                                            Common Section Subheading
+                                                       </label>
+                                                       <input
+                                                            value={trainerConfig.subheading}
+                                                            onChange={(e) => setTrainerConfig((prev) => ({ ...prev, subheading: e.target.value }))}
+                                                            placeholder="e.g. Learn from experienced design leaders guiding students worldwide."
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                                  <div className="md:col-span-2">
+                                                       <button
+                                                            type="button"
+                                                            disabled={loadingTemplateAction === "trainerConfig"}
+                                                            onClick={saveTrainerConfig}
+                                                            className="w-full px-4 py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 cursor-pointer disabled:opacity-70 inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                                                       >
+                                                            {loadingTemplateAction === "trainerConfig" ? "Saving..." : "Save"}
+                                                       </button>
+                                                  </div>
+                                             </div>
+
+                                             {trainerTemplates.length === 0 ? (
+                                                  <div className="border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-400 bg-slate-50 text-sm">
+                                                       No trainer templates yet. Click &ldquo;+ Create New&rdquo; above.
+                                                  </div>
+                                             ) : (
+                                                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                                       {trainerTemplates.map((tpl) => (
+                                                            <div key={tpl._id} className="border border-slate-200 rounded-xl p-4 bg-slate-50 flex flex-col justify-between gap-3">
+                                                                 <div className="flex items-start gap-3">
+                                                                      {tpl.image ? (
+                                                                           <img src={tpl.image} alt={tpl.name} className="w-14 h-16 rounded-lg object-cover object-top shrink-0 bg-slate-200" />
+                                                                      ) : (
+                                                                           <div className="w-14 h-16 rounded-lg bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-lg shrink-0">
+                                                                                {(tpl.name || "T").charAt(0).toUpperCase()}
+                                                                           </div>
+                                                                      )}
+                                                                      <div className="min-w-0">
+                                                                           <h4 className="font-bold text-slate-900 truncate">{tpl.name}</h4>
+                                                                           {tpl.role && <p className="text-xs text-slate-500 truncate">{tpl.role}</p>}
+                                                                           <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600 mt-1">
+                                                                                {tpl.experience && <span>{tpl.experience}</span>}
+                                                                                {tpl.studentsTrained && <span>{tpl.studentsTrained}</span>}
+                                                                           </div>
+                                                                      </div>
+                                                                 </div>
+                                                                 {Array.isArray(tpl.expertise) && tpl.expertise.length > 0 && (
+                                                                      <div className="flex flex-wrap gap-1.5">
+                                                                           {tpl.expertise.map((skill, sIdx) => (
+                                                                                <span key={sIdx} className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-600">
+                                                                                     {skill}
+                                                                                </span>
+                                                                           ))}
+                                                                      </div>
+                                                                 )}
+                                                                 <div className="flex gap-2 pt-2 border-t border-slate-200">
+                                                                      <button
+                                                                           type="button"
+                                                                           onClick={() => openTrainerModal(tpl)}
+                                                                           className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 cursor-pointer whitespace-nowrap"
+                                                                      >
+                                                                           Edit
+                                                                      </button>
+                                                                      <button
+                                                                           type="button"
+                                                                           onClick={() => deleteTrainerTemplate(tpl._id)}
+                                                                           className="px-3 py-1.5 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-semibold hover:bg-red-100 cursor-pointer"
+                                                                      >
+                                                                           Delete
+                                                                      </button>
+                                                                 </div>
+                                                            </div>
+                                                       ))}
+                                                  </div>
+                                             )}
+                                        </>
+                                   )}
+
+                                   {templateManagerModal === "keyDetails" && (
+                                        keyDetailsTemplates.length === 0 ? (
+                                             <div className="border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-400 bg-slate-50 text-sm">
+                                                  No key details templates yet. Click &ldquo;+ Create New&rdquo; above.
+                                             </div>
+                                        ) : (
+                                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                                  {keyDetailsTemplates.map((tpl) => (
+                                                       <div key={tpl._id} className="border border-slate-200 rounded-xl p-4 bg-slate-50 flex flex-col justify-between gap-3">
+                                                            <div className="space-y-1.5">
+                                                                 <h4 className="font-bold text-slate-900 truncate">{tpl.templateName}</h4>
+                                                                 {tpl.heading && <p className="text-xs font-semibold text-slate-700 truncate">{tpl.heading}</p>}
+                                                                 {tpl.description && <p className="text-xs text-slate-500 line-clamp-2">{tpl.description}</p>}
+                                                                 {Array.isArray(tpl.topItems) && tpl.topItems.length > 0 && (
+                                                                      <div className="flex flex-wrap gap-1.5 pt-1">
+                                                                           {tpl.topItems.map((it, idx) => (
+                                                                                <span key={idx} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-medium text-slate-700">
+                                                                                     {it.label}: <strong>{it.value}</strong>
+                                                                                </span>
+                                                                           ))}
+                                                                      </div>
+                                                                 )}
+                                                            </div>
+                                                            <div className="flex gap-2 pt-2 border-t border-slate-200">
+                                                                 <button
+                                                                      type="button"
+                                                                      onClick={() => openKeyDetailsModal(tpl)}
+                                                                      className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 cursor-pointer whitespace-nowrap"
+                                                                 >
+                                                                      Edit
+                                                                 </button>
+                                                                 <button
+                                                                      type="button"
+                                                                      onClick={() => deleteKeyDetailsTemplate(tpl._id)}
+                                                                      className="px-3 py-1.5 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-semibold hover:bg-red-100 cursor-pointer"
+                                                                 >
+                                                                      Delete
+                                                                 </button>
+                                                            </div>
+                                                       </div>
+                                                  ))}
+                                             </div>
+                                        )
+                                   )}
+
+                                   {templateManagerModal === "editorial" && (
+                                        editorialTemplates.length === 0 ? (
+                                             <div className="border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-400 bg-slate-50 text-sm">
+                                                  No credits templates yet. Click &ldquo;+ Create New&rdquo; above.
+                                             </div>
+                                        ) : (
+                                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                                  {editorialTemplates.map((tpl) => (
+                                                       <div key={tpl._id} className="border border-slate-200 rounded-xl p-4 bg-slate-50 flex flex-col justify-between gap-3">
+                                                            <div className="space-y-2.5">
+                                                                 <h4 className="font-bold text-slate-900 truncate">{tpl.templateName}</h4>
+                                                                 {[
+                                                                      { label: "Written by", person: tpl.writtenBy },
+                                                                      { label: "Reviewed by", person: tpl.reviewedBy },
+                                                                 ].map(({ label, person }, idx) => (
+                                                                      <div key={idx} className="flex items-center gap-2.5 bg-white border border-slate-200 rounded-lg p-2">
+                                                                           {person?.avatar ? (
+                                                                                <img src={person.avatar} alt={person.name} className="w-8 h-8 rounded-full object-cover shrink-0 bg-slate-200" />
+                                                                           ) : (
+                                                                                <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs shrink-0">
+                                                                                     {(person?.name || label.charAt(0)).charAt(0).toUpperCase()}
+                                                                                </div>
+                                                                           )}
+                                                                           <div className="min-w-0">
+                                                                                <span className="text-[10px] text-slate-400 block leading-tight">{label}</span>
+                                                                                <p className="text-xs font-bold text-slate-800 truncate">{person?.name || "—"}</p>
+                                                                                {person?.designation && <p className="text-[11px] text-slate-500 truncate">{person.designation}</p>}
+                                                                           </div>
+                                                                      </div>
+                                                                 ))}
+                                                            </div>
+                                                            <div className="flex gap-2 pt-2 border-t border-slate-200">
+                                                                 <button
+                                                                      type="button"
+                                                                      onClick={() => openEditorialModal(tpl)}
+                                                                      className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 cursor-pointer whitespace-nowrap"
+                                                                 >
+                                                                      Edit
+                                                                 </button>
+                                                                 <button
+                                                                      type="button"
+                                                                      onClick={() => deleteEditorialTemplate(tpl._id)}
+                                                                      className="px-3 py-1.5 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-semibold hover:bg-red-100 cursor-pointer"
+                                                                 >
+                                                                      Delete
+                                                                 </button>
+                                                            </div>
+                                                       </div>
+                                                  ))}
+                                             </div>
+                                        )
+                                   )}
+                              </div>
+                         </div>
+                    </div>
+               )}
+
+               {/* Create / Edit Course Trainer Template Modal */}
+               {trainerModal && (
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-[60] p-4">
+                         <div className="bg-white p-8 rounded-2xl w-full max-w-xl shadow-2xl max-h-[90vh] overflow-y-auto">
+                              <div className="flex justify-between items-center mb-6 border-b pb-3">
+                                   <h3 className="text-xl font-bold text-slate-800">
+                                        {trainerModal.trainer ? "Edit Trainer Template" : "Create Trainer Template"}
+                                   </h3>
+                                   <button
+                                        type="button"
+                                        onClick={() => setTrainerModal(null)}
+                                        className="text-slate-500 hover:text-slate-900 cursor-pointer"
+                                   >
+                                        Close
+                                   </button>
+                              </div>
+
+                              <div className="space-y-4">
+                                   <div>
+                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Trainer Photo</label>
+                                        <ImageUploader
+                                             initialImage={trainerForm.image || null}
+                                             setImage={(file) => {
+                                                  setTrainerImageFile(file);
+                                                  if (!file) setTrainerForm((prev) => ({ ...prev, image: "" }));
+                                             }}
+                                        />
+                                   </div>
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Trainer Name *</label>
+                                             <input
+                                                  value={trainerForm.name}
+                                                  onChange={(e) => setTrainerForm((prev) => ({ ...prev, name: e.target.value }))}
+                                                  placeholder="e.g. Rahul Sharma"
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Role / Title</label>
+                                             <input
+                                                  value={trainerForm.role}
+                                                  onChange={(e) => setTrainerForm((prev) => ({ ...prev, role: e.target.value }))}
+                                                  placeholder="e.g. UI/UX Design Trainer"
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                   </div>
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Experience</label>
+                                             <input
+                                                  value={trainerForm.experience}
+                                                  onChange={(e) => setTrainerForm((prev) => ({ ...prev, experience: e.target.value }))}
+                                                  placeholder="e.g. 5+ Years of Experience"
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Students Trained</label>
+                                             <input
+                                                  value={trainerForm.studentsTrained}
+                                                  onChange={(e) => setTrainerForm((prev) => ({ ...prev, studentsTrained: e.target.value }))}
+                                                  placeholder="e.g. Trained 1,000+ Students"
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                   </div>
+                                   <div>
+                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Bio / Description</label>
+                                        <textarea
+                                             value={trainerForm.bio}
+                                             onChange={(e) => setTrainerForm((prev) => ({ ...prev, bio: e.target.value }))}
+                                             placeholder="Rahul is a professional UI/UX designer with 5+ years of industry experience..."
+                                             rows={3}
+                                             className={`${inputClass} resize-none`}
+                                        />
+                                   </div>
+                                   <div>
+                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Expertise In (Comma Separated)</label>
+                                        <input
+                                             value={trainerForm.expertiseText}
+                                             onChange={(e) => setTrainerForm((prev) => ({ ...prev, expertiseText: e.target.value }))}
+                                             placeholder="e.g. UI Design, UX Research, Figma, Design Systems"
+                                             className={inputClass}
+                                        />
+                                   </div>
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">LinkedIn URL</label>
+                                             <input
+                                                  value={trainerForm.linkedinUrl}
+                                                  onChange={(e) => setTrainerForm((prev) => ({ ...prev, linkedinUrl: e.target.value }))}
+                                                  placeholder="https://linkedin.com/in/..."
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">LinkedIn Button Text</label>
+                                             <input
+                                                  value={trainerForm.linkedinButtonText}
+                                                  onChange={(e) => setTrainerForm((prev) => ({ ...prev, linkedinButtonText: e.target.value }))}
+                                                  placeholder="View LinkedIn"
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                   </div>
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">CTA Button Text</label>
+                                             <input
+                                                  value={trainerForm.demoButtonText}
+                                                  onChange={(e) => setTrainerForm((prev) => ({ ...prev, demoButtonText: e.target.value }))}
+                                                  placeholder="Book a Demo Class"
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">CTA Button Link (Optional)</label>
+                                             <input
+                                                  value={trainerForm.demoButtonLink}
+                                                  onChange={(e) => setTrainerForm((prev) => ({ ...prev, demoButtonLink: e.target.value }))}
+                                                  placeholder="Leave empty to open Lead Modal"
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                   </div>
+
+                                   <div className="flex justify-end gap-3 pt-4">
+                                        <button
+                                             type="button"
+                                             disabled={loadingTemplateAction === "trainer"}
+                                             onClick={() => setTrainerModal(null)}
+                                             className="px-5 py-2.5 text-slate-600 bg-slate-100 font-semibold rounded-lg hover:bg-slate-200 cursor-pointer disabled:opacity-70"
+                                        >
+                                             Cancel
+                                        </button>
+                                        <button
+                                             type="button"
+                                             disabled={loadingTemplateAction === "trainer"}
+                                             onClick={saveTrainerTemplate}
+                                             className="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 cursor-pointer disabled:opacity-70"
+                                        >
+                                             {loadingTemplateAction === "trainer"
+                                                  ? "Saving..."
+                                                  : (trainerModal.trainer ? "Update Trainer" : "Create Trainer")}
+                                        </button>
+                                   </div>
+                              </div>
+                         </div>
+                    </div>
+               )}
+
+               {/* Create / Edit Course Key Details Template Modal */}
+               {keyDetailsModal && (
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-start z-[60] p-4 overflow-y-auto">
+                         <div className="bg-white p-6 md:p-8 rounded-2xl w-full max-w-3xl shadow-2xl my-6 space-y-5">
+                              <div className="flex justify-between items-center border-b pb-3">
+                                   <h3 className="text-xl font-bold text-slate-800">
+                                        {keyDetailsModal.tpl ? "Edit Key Details Template" : "Create Key Details Template"}
+                                   </h3>
+                                   <button type="button" onClick={() => setKeyDetailsModal(null)} className="text-slate-500 hover:text-slate-900 cursor-pointer">Close</button>
+                              </div>
+
+                              <div className="space-y-4 max-h-[68vh] overflow-y-auto pr-1">
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Template Name *</label>
+                                             <input
+                                                  value={keyDetailsForm.templateName}
+                                                  onChange={(e) => setKeyDetailsForm((prev) => ({ ...prev, templateName: e.target.value }))}
+                                                  placeholder="e.g. Standard Key Details"
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                        <div>
+                                             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Section Heading</label>
+                                             <input
+                                                  value={keyDetailsForm.heading}
+                                                  onChange={(e) => setKeyDetailsForm((prev) => ({ ...prev, heading: e.target.value }))}
+                                                  placeholder="e.g. UI UX Course: Key Details"
+                                                  className={inputClass}
+                                             />
+                                        </div>
+                                   </div>
+
+                                   <div>
+                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Section Paragraph / Subheading</label>
+                                        <input
+                                             value={keyDetailsForm.description}
+                                             onChange={(e) => setKeyDetailsForm((prev) => ({ ...prev, description: e.target.value }))}
+                                             placeholder="e.g. Duration, fees, mode and timings in one place."
+                                             className={inputClass}
+                                        />
+                                   </div>
+
+                                   <div className="border-t border-slate-200 pt-4 space-y-3">
+                                        <div className="flex items-center justify-between">
+                                             <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Top Info Columns (Duration, Fees, Mode, Timings)</h4>
+                                             <button
+                                                  type="button"
+                                                  onClick={() => setKeyDetailsForm((prev) => ({ ...prev, topItems: [...prev.topItems, { icon: "", label: "", value: "", subtext: "" }] }))}
+                                                  className="text-xs font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
+                                             >
+                                                  + Add Column
+                                             </button>
+                                        </div>
+                                        {keyDetailsForm.topItems.map((it, idx) => (
+                                             <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200 items-center">
+                                                  <input
+                                                       value={it.icon}
+                                                       onChange={(e) => {
+                                                            const v = e.target.value;
+                                                            setKeyDetailsForm((prev) => ({
+                                                                 ...prev,
+                                                                 topItems: prev.topItems.map((c, i) => (i === idx ? { ...c, icon: v } : c)),
+                                                            }));
+                                                       }}
+                                                       placeholder="Icon (FiClock)"
+                                                       className={`${inputClass} sm:col-span-3`}
+                                                  />
+                                                  <input
+                                                       value={it.label}
+                                                       onChange={(e) => {
+                                                            const v = e.target.value;
+                                                            setKeyDetailsForm((prev) => ({
+                                                                 ...prev,
+                                                                 topItems: prev.topItems.map((c, i) => (i === idx ? { ...c, label: v } : c)),
+                                                            }));
+                                                       }}
+                                                       placeholder="Label (DURATION)"
+                                                       className={`${inputClass} sm:col-span-3`}
+                                                  />
+                                                  <input
+                                                       value={it.value}
+                                                       onChange={(e) => {
+                                                            const v = e.target.value;
+                                                            setKeyDetailsForm((prev) => ({
+                                                                 ...prev,
+                                                                 topItems: prev.topItems.map((c, i) => (i === idx ? { ...c, value: v } : c)),
+                                                            }));
+                                                       }}
+                                                       placeholder="Value (5 Months)"
+                                                       className={`${inputClass} sm:col-span-2`}
+                                                  />
+                                                  <input
+                                                       value={it.subtext}
+                                                       onChange={(e) => {
+                                                            const v = e.target.value;
+                                                            setKeyDetailsForm((prev) => ({
+                                                                 ...prev,
+                                                                 topItems: prev.topItems.map((c, i) => (i === idx ? { ...c, subtext: v } : c)),
+                                                            }));
+                                                       }}
+                                                       placeholder="Subtext (120 hrs live)"
+                                                       className={`${inputClass} sm:col-span-3`}
+                                                  />
+                                                  <button
+                                                       type="button"
+                                                       onClick={() => setKeyDetailsForm((prev) => ({ ...prev, topItems: prev.topItems.filter((_, i) => i !== idx) }))}
+                                                       className="sm:col-span-1 h-10 flex items-center justify-center rounded-lg bg-red-50 hover:bg-red-100 text-red-500 cursor-pointer"
+                                                       aria-label="Remove column"
+                                                  >
+                                                       <HiOutlineTrash />
+                                                  </button>
+                                             </div>
+                                        ))}
+                                   </div>
+
+                                   <div className="border-t border-slate-200 pt-4 space-y-3">
+                                        <div className="flex items-center justify-between">
+                                             <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Middle Strip Items (Batch size, Tools, Certificate)</h4>
+                                             <button
+                                                  type="button"
+                                                  onClick={() => setKeyDetailsForm((prev) => ({ ...prev, metaItems: [...prev.metaItems, { icon: "", label: "", value: "" }] }))}
+                                                  className="text-xs font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
+                                             >
+                                                  + Add Item
+                                             </button>
+                                        </div>
+                                        {keyDetailsForm.metaItems.map((it, idx) => (
+                                             <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200 items-center">
+                                                  <input
+                                                       value={it.icon}
+                                                       onChange={(e) => {
+                                                            const v = e.target.value;
+                                                            setKeyDetailsForm((prev) => ({
+                                                                 ...prev,
+                                                                 metaItems: prev.metaItems.map((c, i) => (i === idx ? { ...c, icon: v } : c)),
+                                                            }));
+                                                       }}
+                                                       placeholder="Icon (FiUsers)"
+                                                       className={`${inputClass} sm:col-span-3`}
+                                                  />
+                                                  <input
+                                                       value={it.label}
+                                                       onChange={(e) => {
+                                                            const v = e.target.value;
+                                                            setKeyDetailsForm((prev) => ({
+                                                                 ...prev,
+                                                                 metaItems: prev.metaItems.map((c, i) => (i === idx ? { ...c, label: v } : c)),
+                                                            }));
+                                                       }}
+                                                       placeholder="Label (Batch size)"
+                                                       className={`${inputClass} sm:col-span-4`}
+                                                  />
+                                                  <input
+                                                       value={it.value}
+                                                       onChange={(e) => {
+                                                            const v = e.target.value;
+                                                            setKeyDetailsForm((prev) => ({
+                                                                 ...prev,
+                                                                 metaItems: prev.metaItems.map((c, i) => (i === idx ? { ...c, value: v } : c)),
+                                                            }));
+                                                       }}
+                                                       placeholder="Value (8–10 students)"
+                                                       className={`${inputClass} sm:col-span-4`}
+                                                  />
+                                                  <button
+                                                       type="button"
+                                                       onClick={() => setKeyDetailsForm((prev) => ({ ...prev, metaItems: prev.metaItems.filter((_, i) => i !== idx) }))}
+                                                       className="sm:col-span-1 h-10 flex items-center justify-center rounded-lg bg-red-50 hover:bg-red-100 text-red-500 cursor-pointer"
+                                                       aria-label="Remove item"
+                                                  >
+                                                       <HiOutlineTrash />
+                                                  </button>
+                                             </div>
+                                        ))}
+                                   </div>
+
+                                   <div className="border-t border-slate-200 pt-4 space-y-3">
+                                        <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Bottom Action Bar</h4>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                             <div>
+                                                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Demo Button Text</label>
+                                                  <input
+                                                       value={keyDetailsForm.ctaButtonText}
+                                                       onChange={(e) => setKeyDetailsForm((prev) => ({ ...prev, ctaButtonText: e.target.value }))}
+                                                       placeholder="Book a free demo"
+                                                       className={inputClass}
+                                                  />
+                                             </div>
+                                             <div>
+                                                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Demo Link (Optional)</label>
+                                                  <input
+                                                       value={keyDetailsForm.ctaButtonLink}
+                                                       onChange={(e) => setKeyDetailsForm((prev) => ({ ...prev, ctaButtonLink: e.target.value }))}
+                                                       placeholder="Leave empty to open Lead Modal"
+                                                       className={inputClass}
+                                                  />
+                                             </div>
+                                             <div>
+                                                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Call Button Text</label>
+                                                  <input
+                                                       value={keyDetailsForm.phoneButtonText}
+                                                       onChange={(e) => setKeyDetailsForm((prev) => ({ ...prev, phoneButtonText: e.target.value }))}
+                                                       placeholder="Call +91 95992 72764"
+                                                       className={inputClass}
+                                                  />
+                                             </div>
+                                             <div>
+                                                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Phone Number (for tel:)</label>
+                                                  <input
+                                                       value={keyDetailsForm.phoneNumber}
+                                                       onChange={(e) => setKeyDetailsForm((prev) => ({ ...prev, phoneNumber: e.target.value }))}
+                                                       placeholder="+919599272764"
+                                                       className={inputClass}
+                                                  />
+                                             </div>
+                                        </div>
+                                   </div>
+                              </div>
+
+                              <div className="flex justify-end gap-3 pt-4">
+                                   <button
+                                        type="button"
+                                        disabled={loadingTemplateAction === "keyDetails"}
+                                        onClick={() => setKeyDetailsModal(null)}
+                                        className="px-5 py-2.5 text-slate-600 bg-slate-100 font-semibold rounded-lg hover:bg-slate-200 cursor-pointer disabled:opacity-70"
+                                   >
+                                        Cancel
+                                   </button>
+                                   <button
+                                        type="button"
+                                        disabled={loadingTemplateAction === "keyDetails"}
+                                        onClick={saveKeyDetailsTemplate}
+                                        className="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 cursor-pointer disabled:opacity-70"
+                                   >
+                                        {loadingTemplateAction === "keyDetails"
+                                             ? "Saving..."
+                                             : (keyDetailsModal.tpl ? "Update Template" : "Create Template")}
+                                   </button>
+                              </div>
+                         </div>
+                    </div>
+               )}
+
+               {/* Create / Edit Course Editorial (Written by & Reviewed by) Modal */}
+               {editorialModal && (
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-start z-[60] p-4 overflow-y-auto">
+                         <div className="bg-white p-6 md:p-8 rounded-2xl w-full max-w-3xl shadow-2xl my-8 space-y-5 max-h-[90vh] overflow-y-auto">
+                              <div className="flex justify-between items-center border-b pb-3">
+                                   <h3 className="text-xl font-bold text-slate-800">
+                                        {editorialModal.tpl ? "Edit Credits Template" : "Create Credits Template"}
+                                   </h3>
+                                   <button type="button" onClick={() => setEditorialModal(null)} className="text-slate-500 hover:text-slate-900 cursor-pointer">Close</button>
+                              </div>
+
+                              <div>
+                                   <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Template Name *</label>
+                                   <input
+                                        value={editorialForm.templateName}
+                                        onChange={(e) => setEditorialForm((prev) => ({ ...prev, templateName: e.target.value }))}
+                                        placeholder="e.g. Default Credits"
+                                        className={inputClass}
+                                   />
+                              </div>
+
+                              {[
+                                   { key: "writtenBy", heading: "Written By", setFile: setWrittenByAvatarFile },
+                                   { key: "reviewedBy", heading: "Reviewed By", setFile: setReviewedByAvatarFile },
+                              ].map(({ key, heading, setFile }) => {
+                                   const person = editorialForm[key];
+                                   const updateField = (field, value) =>
+                                        setEditorialForm((prev) => ({
+                                             ...prev,
+                                             [key]: { ...prev[key], [field]: value },
+                                        }));
+                                   return (
+                                        <div key={key} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                                             <h4 className="text-sm font-bold text-slate-800">{heading}</h4>
+                                             <div>
+                                                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Avatar Photo</label>
+                                                  <ImageUploader
+                                                       initialImage={person.avatar || null}
+                                                       setImage={(file) => {
+                                                            setFile(file);
+                                                            if (!file) updateField("avatar", "");
+                                                       }}
+                                                  />
+                                             </div>
+                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                  <div>
+                                                       <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Full Name</label>
+                                                       <input
+                                                            value={person.name}
+                                                            onChange={(e) => updateField("name", e.target.value)}
+                                                            placeholder={key === "writtenBy" ? "e.g. Vipul Rajput" : "e.g. Pyush Anand"}
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                                  <div>
+                                                       <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Designation</label>
+                                                       <input
+                                                            value={person.designation}
+                                                            onChange={(e) => updateField("designation", e.target.value)}
+                                                            placeholder={key === "writtenBy" ? "e.g. SEO Manager" : "e.g. UI/UX Design Expert"}
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                             </div>
+                                             <div>
+                                                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">LinkedIn Profile URL</label>
+                                                  <input
+                                                       value={person.linkedinUrl}
+                                                       onChange={(e) => updateField("linkedinUrl", e.target.value)}
+                                                       placeholder="https://www.linkedin.com/in/..."
+                                                       className={inputClass}
+                                                  />
+                                             </div>
+                                             <div>
+                                                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Short Bio (2–3 lines shown in hover card)</label>
+                                                  <textarea
+                                                       rows={3}
+                                                       value={person.bio}
+                                                       onChange={(e) => updateField("bio", e.target.value)}
+                                                       placeholder="Short editorial bio shown on hover / tap..."
+                                                       className={`${inputClass} resize-none`}
+                                                  />
+                                             </div>
+                                        </div>
+                                   );
+                              })}
+
+                              <div className="flex justify-end gap-3 pt-4">
+                                   <button
+                                        type="button"
+                                        disabled={loadingTemplateAction === "editorial"}
+                                        onClick={() => setEditorialModal(null)}
+                                        className="px-5 py-2.5 text-slate-600 bg-slate-100 font-semibold rounded-lg hover:bg-slate-200 cursor-pointer disabled:opacity-70"
+                                   >
+                                        Cancel
+                                   </button>
+                                   <button
+                                        type="button"
+                                        disabled={loadingTemplateAction === "editorial"}
+                                        onClick={saveEditorialTemplate}
+                                        className="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 cursor-pointer disabled:opacity-70"
+                                   >
+                                        {loadingTemplateAction === "editorial"
+                                             ? "Saving..."
+                                             : (editorialModal.tpl ? "Update Template" : "Create Template")}
+                                   </button>
+                              </div>
                          </div>
                     </div>
                )}
