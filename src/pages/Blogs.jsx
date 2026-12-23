@@ -8,6 +8,13 @@ import { useToast } from "../context/ToastContext";
 
 const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000/api';
 const isImageFile = (value) => value && typeof value === "object" && typeof value.arrayBuffer === "function";
+const formatExternalUrl = (url = "") => {
+     const trimmed = String(url || "").trim();
+     if (!trimmed) return "";
+     if (/^https?:\/\//i.test(trimmed)) return trimmed;
+     if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return "";
+     return `https://${trimmed}`;
+};
 
 const DEFAULT_AUTHOR_TEMPLATES = [
      {
@@ -73,6 +80,7 @@ export default function Blogs() {
      const [reviewerDesignation, setReviewerDesignation] = useState('');
      const [reviewerBio, setReviewerBio] = useState('');
      const [reviewerAvatar, setReviewerAvatar] = useState(null);
+     const [reviewerLinkedin, setReviewerLinkedin] = useState('');
      const [reviewerProfileLink, setReviewerProfileLink] = useState('');
      const [reviewerAssigned, setReviewerAssigned] = useState(false);
      const [activeModalSection, setActiveModalSection] = useState('all');
@@ -106,6 +114,7 @@ export default function Blogs() {
      const [reviewerTplDesignation, setReviewerTplDesignation] = useState("");
      const [reviewerTplBio, setReviewerTplBio] = useState("");
      const [reviewerTplAvatar, setReviewerTplAvatar] = useState(null);
+     const [reviewerTplLinkedin, setReviewerTplLinkedin] = useState("");
      const [reviewerTplProfileLink, setReviewerTplProfileLink] = useState("");
 
      // Blog Page Configuration States
@@ -357,6 +366,7 @@ export default function Blogs() {
           setReviewerTplName("");
           setReviewerTplDesignation("");
           setReviewerTplBio("");
+          setReviewerTplLinkedin("");
           setReviewerTplProfileLink("");
           setReviewerTplAvatar(null);
           setShowReviewerTplForm(true);
@@ -368,6 +378,7 @@ export default function Blogs() {
           setReviewerTplName(tpl.name || "");
           setReviewerTplDesignation(tpl.designation || "");
           setReviewerTplBio(tpl.bio || "");
+          setReviewerTplLinkedin(tpl.linkedin || "");
           setReviewerTplProfileLink(tpl.profileLink || "");
           setReviewerTplAvatar(tpl.avatar || null);
           setShowReviewerTplForm(true);
@@ -385,6 +396,7 @@ export default function Blogs() {
                name: reviewerTplName.trim(),
                designation: reviewerTplDesignation.trim(),
                bio: reviewerTplBio.trim(),
+               linkedin: reviewerTplLinkedin.trim(),
                profileLink: reviewerTplProfileLink.trim(),
                avatar: reviewerTplAvatar
           };
@@ -410,6 +422,7 @@ export default function Blogs() {
           setReviewerName('');
           setReviewerDesignation('');
           setReviewerBio('');
+          setReviewerLinkedin('');
           setReviewerProfileLink('');
           setReviewerAvatar(null);
      };
@@ -423,6 +436,7 @@ export default function Blogs() {
                setReviewerName(found.name || '');
                setReviewerDesignation(found.designation || '');
                setReviewerBio(found.bio || '');
+               setReviewerLinkedin(found.linkedin || '');
                setReviewerProfileLink(found.profileLink || '');
                setReviewerAvatar(found.avatar || null);
                showToast(`Reviewer assigned from "${found.label || found.name}"`, "success");
@@ -507,6 +521,7 @@ export default function Blogs() {
           setReviewerName('');
           setReviewerDesignation('');
           setReviewerBio('');
+          setReviewerLinkedin('');
           setReviewerProfileLink('');
           setReviewerAvatar(null);
           setReviewerAssigned(false);
@@ -573,6 +588,7 @@ export default function Blogs() {
           setReviewerName(blogReviewer.name || '');
           setReviewerDesignation(blogReviewer.designation || '');
           setReviewerBio(blogReviewer.bio || '');
+          setReviewerLinkedin(blogReviewer.linkedin || '');
           setReviewerProfileLink(blogReviewer.profileLink || '');
           setReviewerAvatar(blogReviewer.avatar || null);
           setReviewerAssigned(Boolean(blogReviewer.name && blogReviewer.name.trim()));
@@ -634,6 +650,7 @@ export default function Blogs() {
                     name: reviewerName.trim(),
                     designation: reviewerDesignation.trim(),
                     bio: reviewerBio.trim(),
+                    linkedin: reviewerLinkedin.trim(),
                     profileLink: reviewerProfileLink.trim(),
                     avatar: typeof reviewerAvatar === "string" ? reviewerAvatar : ""
                }
@@ -641,6 +658,7 @@ export default function Blogs() {
                     name: "",
                     designation: "",
                     bio: "",
+                    linkedin: "",
                     profileLink: "",
                     avatar: ""
                };
@@ -1324,6 +1342,15 @@ export default function Blogs() {
                                                             />
                                                        </div>
                                                        <div className="space-y-1.5 sm:col-span-2">
+                                                            <label className={labelClass}>Author LinkedIn URL</label>
+                                                            <input
+                                                                 value={authorLinkedin}
+                                                                 onChange={(e) => setAuthorLinkedin(e.target.value)}
+                                                                 placeholder="https://www.linkedin.com/in/username"
+                                                                 className={inputClass}
+                                                            />
+                                                       </div>
+                                                       <div className="space-y-1.5 sm:col-span-2">
                                                             <label className={labelClass}>Author Bio</label>
                                                             <textarea
                                                                  value={authorBio}
@@ -1437,7 +1464,16 @@ export default function Blogs() {
                                                                       className={inputClass}
                                                                  />
                                                             </div>
-                                                            <div className="space-y-1.5 sm:col-span-2">
+                                                            <div className="space-y-1.5">
+                                                                 <label className={labelClass}>Reviewer LinkedIn URL</label>
+                                                                 <input
+                                                                      value={reviewerLinkedin}
+                                                                      onChange={(e) => setReviewerLinkedin(e.target.value)}
+                                                                      placeholder="https://www.linkedin.com/in/username"
+                                                                      className={inputClass}
+                                                                 />
+                                                            </div>
+                                                            <div className="space-y-1.5">
                                                                  <label className={labelClass}>Profile Link (Optional)</label>
                                                                  <input
                                                                       value={reviewerProfileLink}
@@ -1816,6 +1852,15 @@ export default function Blogs() {
                                                        />
                                                   </div>
                                                   <div className="space-y-1.5 sm:col-span-2">
+                                                       <label className={labelClass}>Author LinkedIn URL</label>
+                                                       <input
+                                                            value={tplLinkedin}
+                                                            onChange={(e) => setTplLinkedin(e.target.value)}
+                                                            placeholder="e.g. https://www.linkedin.com/in/username"
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                                  <div className="space-y-1.5 sm:col-span-2">
                                                        <label className={labelClass}>Author Bio</label>
                                                        <textarea
                                                             value={tplBio}
@@ -1914,7 +1959,19 @@ export default function Blogs() {
                                                        <div className="truncate max-w-45">
                                                             <span className="font-medium text-gray-600">{tpl.name}</span>
                                                        </div>
-                                                       <span className="text-[10px] text-orange-600 font-medium">Author</span>
+                                                       <div className="flex items-center gap-2">
+                                                            {formatExternalUrl(tpl.linkedin) && (
+                                                                 <a
+                                                                      href={formatExternalUrl(tpl.linkedin)}
+                                                                      target="_blank"
+                                                                      rel="noopener noreferrer"
+                                                                      className="text-[10px] text-blue-600 hover:underline font-medium"
+                                                                 >
+                                                                      LinkedIn
+                                                                 </a>
+                                                            )}
+                                                            <span className="text-[10px] text-orange-600 font-medium">Author</span>
+                                                       </div>
                                                   </div>
                                              </div>
                                         ))}
@@ -2048,11 +2105,20 @@ export default function Blogs() {
                                                        />
                                                   </div>
                                                   <div className="space-y-1.5 sm:col-span-2">
+                                                       <label className={labelClass}>Reviewer LinkedIn URL</label>
+                                                       <input
+                                                            value={reviewerTplLinkedin}
+                                                            onChange={(e) => setReviewerTplLinkedin(e.target.value)}
+                                                            placeholder="e.g. https://www.linkedin.com/in/username"
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                                  <div className="space-y-1.5 sm:col-span-2">
                                                        <label className={labelClass}>Profile Link (Optional)</label>
                                                        <input
                                                             value={reviewerTplProfileLink}
                                                             onChange={(e) => setReviewerTplProfileLink(e.target.value)}
-                                                            placeholder="e.g. https://www.linkedin.com/in/username"
+                                                            placeholder="https://..."
                                                             className={inputClass}
                                                        />
                                                   </div>
@@ -2155,7 +2221,19 @@ export default function Blogs() {
                                                        <div className="truncate max-w-45">
                                                             <span className="font-medium text-gray-600">{tpl.name}</span>
                                                        </div>
-                                                       <span className="text-[10px] text-emerald-600 font-medium">Reviewer</span>
+                                                       <div className="flex items-center gap-2">
+                                                            {formatExternalUrl(tpl.linkedin || (/linkedin\.com/i.test(tpl.profileLink || "") ? tpl.profileLink : "")) && (
+                                                                 <a
+                                                                      href={formatExternalUrl(tpl.linkedin || tpl.profileLink)}
+                                                                      target="_blank"
+                                                                      rel="noopener noreferrer"
+                                                                      className="text-[10px] text-blue-600 hover:underline font-medium"
+                                                                 >
+                                                                      LinkedIn
+                                                                 </a>
+                                                            )}
+                                                            <span className="text-[10px] text-emerald-600 font-medium">Reviewer</span>
+                                                       </div>
                                                   </div>
                                              </div>
                                         ))}
