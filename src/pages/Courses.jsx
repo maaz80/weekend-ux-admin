@@ -985,6 +985,18 @@ export default function Courses() {
              setHiringPartnersItems(prev => prev.map((item, idx) => idx === pIdx ? { ...item, [key]: value } : item));
         };
 
+        const addTrainerItem = () => {
+             setTrainersItems(prev => [...prev, { name: "", role: "", bio: "", rating: "4.9/5", students: "", image: "", linkedin: "" }]);
+        };
+
+        const removeTrainerItem = (tIdx) => {
+             setTrainersItems(prev => prev.filter((_, idx) => idx !== tIdx));
+        };
+
+        const updateTrainerItemField = (tIdx, key, value) => {
+             setTrainersItems(prev => prev.map((item, idx) => idx === tIdx ? { ...item, [key]: value } : item));
+        };
+
        const openTrainerModal = (trainer = null) => {
            setTrainerModal({ trainer });
            setTrainerImageFile(null);
@@ -2669,6 +2681,134 @@ export default function Courses() {
                                                        </p>
                                                   );
                                              })()}
+                                        </div>
+                                   </div>
+
+                                   {/* Meet The Trainers Carousel Cards Section Config */}
+                                   <div className="space-y-4 bg-orange-50/50 p-4 sm:p-5 rounded-2xl border border-orange-200/70 text-left mt-4">
+                                        <div className="flex items-center justify-between border-b border-orange-200/60 pb-3">
+                                             <div>
+                                                  <p className="text-xs font-bold text-gray-900 uppercase tracking-wider font-sans flex items-center gap-2">
+                                                       <span className="text-orange-500 text-sm">👥</span> Meet The Trainers (Carousel Cards)
+                                                  </p>
+                                                  <p className="text-[11px] text-gray-500 mt-0.5">
+                                                       Manage the horizontal trainer carousel cards displayed on the course details page.
+                                                  </p>
+                                             </div>
+                                             <button
+                                                  type="button"
+                                                  onClick={addTrainerItem}
+                                                  className="inline-flex items-center gap-1 bg-orange-100 hover:bg-orange-200 text-orange-800 text-xs font-bold px-3 py-1.5 rounded-lg border border-orange-300 transition-colors cursor-pointer shrink-0"
+                                             >
+                                                  + Add Trainer Card
+                                             </button>
+                                        </div>
+
+                                        <div className="space-y-3">
+                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                  <div className="space-y-1">
+                                                       <label className={labelClass}>Section Title</label>
+                                                       <input
+                                                            value={trainersTitle}
+                                                            onChange={(e) => setTrainersTitle(e.target.value)}
+                                                            placeholder="e.g. Meet The Trainers"
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                                  <div className="space-y-1">
+                                                       <label className={labelClass}>Section Subtitle</label>
+                                                       <input
+                                                            value={trainersSubtitle}
+                                                            onChange={(e) => setTrainersSubtitle(e.target.value)}
+                                                            placeholder="Get 1-on-1 mentorship and practical insights..."
+                                                            className={inputClass}
+                                                       />
+                                                  </div>
+                                             </div>
+
+                                             <div className="space-y-3 pt-2">
+                                                  {trainersItems.map((trainer, tIdx) => (
+                                                       <div key={tIdx} className="bg-white p-4 rounded-xl border border-gray-200 space-y-3 relative group">
+                                                            <button
+                                                                 type="button"
+                                                                 onClick={() => removeTrainerItem(tIdx)}
+                                                                 className="absolute top-2.5 right-2.5 text-gray-400 hover:text-red-500 text-xs font-bold transition-colors cursor-pointer"
+                                                            >
+                                                                 ✕ Remove
+                                                            </button>
+
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pr-12 sm:pr-0">
+                                                                 <div className="space-y-1 sm:col-span-2">
+                                                                      <label className="text-[11px] font-bold text-gray-500">Trainer Image</label>
+                                                                      <ImageUploader
+                                                                           setImage={(file) => updateTrainerItemField(tIdx, "image", file)}
+                                                                           initialImage={trainer.image || null}
+                                                                      />
+                                                                 </div>
+                                                                 <div className="space-y-1">
+                                                                      <label className="text-[11px] font-bold text-gray-500">Trainer Name</label>
+                                                                      <input
+                                                                           value={trainer.name || ""}
+                                                                           onChange={(e) => updateTrainerItemField(tIdx, "name", e.target.value)}
+                                                                           placeholder="e.g. Pyush Anand"
+                                                                           className="w-full h-9 px-3 border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none text-xs font-semibold"
+                                                                      />
+                                                                 </div>
+                                                                 <div className="space-y-1">
+                                                                      <label className="text-[11px] font-bold text-gray-500">Role / Designation</label>
+                                                                      <input
+                                                                           value={trainer.role || ""}
+                                                                           onChange={(e) => updateTrainerItemField(tIdx, "role", e.target.value)}
+                                                                           placeholder="e.g. Principal Product & UX Design Manager"
+                                                                           className="w-full h-9 px-3 border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none text-xs"
+                                                                      />
+                                                                 </div>
+                                                                 <div className="space-y-1">
+                                                                      <label className="text-[11px] font-bold text-gray-500">Rating</label>
+                                                                      <input
+                                                                           value={trainer.rating || ""}
+                                                                           onChange={(e) => updateTrainerItemField(tIdx, "rating", e.target.value)}
+                                                                           placeholder="e.g. 4.9/5"
+                                                                           className="w-full h-9 px-3 border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none text-xs"
+                                                                      />
+                                                                 </div>
+                                                                 <div className="space-y-1">
+                                                                      <label className="text-[11px] font-bold text-gray-500">Students Count</label>
+                                                                      <input
+                                                                           value={trainer.students || ""}
+                                                                           onChange={(e) => updateTrainerItemField(tIdx, "students", e.target.value)}
+                                                                           placeholder="e.g. 400+ Students"
+                                                                           className="w-full h-9 px-3 border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none text-xs"
+                                                                      />
+                                                                 </div>
+                                                                 <div className="space-y-1 sm:col-span-2">
+                                                                      <label className="text-[11px] font-bold text-gray-500">LinkedIn Profile URL</label>
+                                                                      <input
+                                                                           value={trainer.linkedin || ""}
+                                                                           onChange={(e) => updateTrainerItemField(tIdx, "linkedin", e.target.value)}
+                                                                           placeholder="e.g. https://linkedin.com/in/..."
+                                                                           className="w-full h-9 px-3 border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none text-xs"
+                                                                      />
+                                                                 </div>
+                                                                 <div className="space-y-1 sm:col-span-2">
+                                                                      <label className="text-[11px] font-bold text-gray-500">Short Bio</label>
+                                                                      <textarea
+                                                                           value={trainer.bio || ""}
+                                                                           onChange={(e) => updateTrainerItemField(tIdx, "bio", e.target.value)}
+                                                                           placeholder="Experience and mentoring areas..."
+                                                                           rows={2}
+                                                                           className="w-full p-2.5 border border-gray-300 rounded-lg focus:border-orange-500 focus:outline-none text-xs"
+                                                                      />
+                                                                 </div>
+                                                            </div>
+                                                       </div>
+                                                  ))}
+                                                  {trainersItems.length === 0 && (
+                                                       <p className="text-xs text-gray-400 text-center py-3 bg-white rounded-xl border border-dashed border-gray-200">
+                                                            No custom trainer cards added yet. Default trainers will be displayed. Click &quot;+ Add Trainer Card&quot; above to customize.
+                                                       </p>
+                                                  )}
+                                             </div>
                                         </div>
                                    </div>
 
