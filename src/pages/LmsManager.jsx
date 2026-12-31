@@ -7,6 +7,7 @@ import {
      HiOutlineAcademicCap,
      HiOutlineArrowLeft,
      HiOutlineArrowRight,
+     HiOutlineCalendar,
      HiOutlineCloudUpload,
      HiOutlineInformationCircle,
      HiOutlineLockClosed,
@@ -17,8 +18,28 @@ import {
      HiOutlineTrash,
      HiOutlineUsers,
      HiOutlineX,
+     HiOutlineEye,
      HiOutlineEyeOff,
 } from "react-icons/hi";
+
+const LMS_EVENT_CATEGORIES = [
+     "Live Call",
+     "Workshop",
+     "Q&A",
+     "Cohort Session",
+     "Deadline",
+     "Community Event",
+];
+
+const toLocalDateTimeInput = (val) => {
+     const d = new Date(val);
+     const y = d.getFullYear();
+     const m = String(d.getMonth() + 1).padStart(2, "0");
+     const day = String(d.getDate()).padStart(2, "0");
+     const hr = String(d.getHours()).padStart(2, "0");
+     const min = String(d.getMinutes()).padStart(2, "0");
+     return `${y}-${m}-${day}T${hr}:${min}`;
+};
 
 const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
 
@@ -80,6 +101,20 @@ export default function LmsManager() {
      const [lessonDescription, setLessonDescription] = useState("");
      const [lessonOrder, setLessonOrder] = useState(0);
 
+     // Calendar events state
+     const [events, setEvents] = useState([]);
+     const [showEventModal, setShowEventModal] = useState(false);
+     const [editingEventId, setEditingEventId] = useState(null);
+     const [eventTitle, setEventTitle] = useState("");
+     const [eventCategory, setEventCategory] = useState("Live Call");
+     const [eventStartTime, setEventStartTime] = useState("");
+     const [eventEndTime, setEventEndTime] = useState("");
+     const [eventAllDay, setEventAllDay] = useState(false);
+     const [eventHostName, setEventHostName] = useState("Weekend UX Team");
+     const [eventLocation, setEventLocation] = useState("Online (Zoom)");
+     const [eventMeetingUrl, setEventMeetingUrl] = useState("");
+     const [eventDescription, setEventDescription] = useState("");
+
      const selectedCourse = courses.find((c) => c._id === selectedCourseId) || null;
 
      const applyAboutData = (about) => {
@@ -97,9 +132,10 @@ export default function LmsManager() {
           if (showSpinner) setLoading(true);
           try {
                const headers = { Authorization: `Bearer ${getAdminToken()}` };
-               const [coursesRes, aboutRes] = await Promise.all([
+               const [coursesRes, aboutRes, eventsRes] = await Promise.all([
                     fetch(`${API}/admin/lms/courses`, { headers }),
                     fetch(`${API}/admin/lms/about`, { headers }),
+                    fetch(`${API}/admin/lms/events`, { headers }),
                ]);
                if (coursesRes.ok) {
                     const data = await coursesRes.json();
@@ -109,6 +145,10 @@ export default function LmsManager() {
                if (aboutRes.ok) {
                     const data = await aboutRes.json();
                     if (data.about) applyAboutData(data.about);
+               }
+               if (eventsRes.ok) {
+                    const data = await eventsRes.json();
+                    setEvents(data.events || []);
                }
           } catch (err) {
                console.error("Failed to fetch LMS admin data:", err);
@@ -124,8 +164,9 @@ export default function LmsManager() {
           Promise.all([
                fetch(`${API}/admin/lms/courses`, { headers }),
                fetch(`${API}/admin/lms/about`, { headers }),
+               fetch(`${API}/admin/lms/events`, { headers }),
           ])
-               .then(async ([coursesRes, aboutRes]) => {
+               .then(async ([coursesRes, aboutRes, eventsRes]) => {
                     if (!active) return;
                     if (coursesRes.ok) {
                          const data = await coursesRes.json();
@@ -137,6 +178,11 @@ export default function LmsManager() {
                          const data = await aboutRes.json();
                          if (!active) return;
                          if (data.about) applyAboutData(data.about);
+                    }
+                    if (eventsRes.ok) {
+                         const data = await eventsRes.json();
+                         if (!active) return;
+                         setEvents(data.events || []);
                     }
                })
                .catch((err) => {
@@ -406,6 +452,105 @@ export default function LmsManager() {
           }
      };
 
+     const openNewEventModal = () => {
+          const base = new Date();
+          base.setHours(19, 0, 0, 0);
+          const end = new Date(base.getTime() + 60 * 60 * 1000);
+          setEditingEventId(null);
+          setEventTitle("");
+          setEventCategory("Live Call");
+          setEventStartTime(toLocalDateTimeInput(base));
+          setEventEndTime(toLocalDateTimeInput(end));
+          setEventAllDay(false);
+          setEventHostName("Weekend UX Team");
+          setEventLocation("Online (Zoom)");
+          setEventMeetingUrl("");
+          setEventDescription("");
+          setShowEventModal(true);
+     };
+
+     const openEditEventModal = (ev) => {
+          setEditingEventId(ev._id);
+          setEventTitle(ev.title || "");
+          setEventCategory(ev.category || "Live Call");
+          setEventStartTime(toLocalDateTimeInput(ev.startTime));
+          setEventEndTime(toLocalDateTimeInput(ev.endTime || ev.startTime));
+          setEventAllDay(Boolean(ev.allDay));
+          setEventHostName(ev.hostName || "Weekend UX Team");
+          setEventLocation(ev.locationLabel || "Online (Zoom)");
+          setEventMeetingUrl(ev.meetingUrl || "");
+          setEventDescription(ev.description || "");
+          setShowEventModal(true);
+     };
+
+     const handleSaveEvent = async (e) => {
+          e.preventDefault();
+          if (!eventTitle.trim()) {
+               showToast("Event title is required", "error");
+               return;
+          }
+          const startDate = new Date(eventStartTime);
+          const endDate = new Date(eventEndTime);
+          if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+               showToast("Valid start and end times are required", "error");
+               return;
+          }
+          if (endDate < startDate) {
+               showToast("End time must be after start time", "error");
+               return;
+          }
+
+          setSaving(true);
+          try {
+               const endpoint = editingEventId
+                    ? `${API}/admin/lms/events/${editingEventId}`
+                    : `${API}/admin/lms/events`;
+               const method = editingEventId ? "PUT" : "POST";
+               const res = await fetch(endpoint, {
+                    method,
+                    headers: {
+                         "Content-Type": "application/json",
+                         Authorization: `Bearer ${getAdminToken()}`,
+                    },
+                    body: JSON.stringify({
+                         title: eventTitle.trim(),
+                         category: eventCategory,
+                         startTime: startDate.toISOString(),
+                         endTime: endDate.toISOString(),
+                         allDay: eventAllDay,
+                         hostName: eventHostName.trim() || "Weekend UX Team",
+                         locationLabel: eventLocation.trim() || "Online (Zoom)",
+                         meetingUrl: eventMeetingUrl.trim(),
+                         description: eventDescription.trim(),
+                    }),
+               });
+               const data = await res.json();
+               if (!res.ok) throw new Error(data.error || "Failed to save event");
+               showToast(editingEventId ? "Calendar event updated" : "Calendar event created", "success");
+               setShowEventModal(false);
+               await fetchData(false);
+          } catch (err) {
+               showToast(err.message || "Error saving event", "error");
+          } finally {
+               setSaving(false);
+          }
+     };
+
+     const handleDeleteEvent = async (eventId) => {
+          if (!window.confirm("Delete this calendar event?")) return;
+          try {
+               const res = await fetch(`${API}/admin/lms/events/${eventId}`, {
+                    method: "DELETE",
+                    headers: { Authorization: `Bearer ${getAdminToken()}` },
+               });
+               if (!res.ok) throw new Error("Failed to delete event");
+               showToast("Calendar event deleted", "success");
+               await fetchData(false);
+          } catch (err) {
+               showToast(err.message || "Failed to delete event", "error");
+          }
+     };
+
      const parsedLessonYtId = extractYouTubeId(lessonYoutubeUrl);
 
      return (
@@ -428,6 +573,14 @@ export default function LmsManager() {
                               >
                                    <HiOutlinePlus className="w-4 h-4" />
                                    New LMS Course
+                              </button>
+                         ) : activeTab === "events" ? (
+                              <button
+                                   onClick={openNewEventModal}
+                                   className="inline-flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition cursor-pointer"
+                              >
+                                   <HiOutlinePlus className="w-4 h-4" />
+                                   New Calendar Event
                               </button>
                          ) : (
                               <button
@@ -476,6 +629,17 @@ export default function LmsManager() {
                          }`}
                     >
                          Classroom Courses &amp; Lessons ({courses.length})
+                    </button>
+                    <button
+                         onClick={() => setActiveTab("events")}
+                         className={`px-5 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer inline-flex items-center gap-1.5 ${
+                              activeTab === "events"
+                                   ? "border-orange-600 text-orange-600"
+                                   : "border-transparent text-gray-500 hover:text-gray-800"
+                         }`}
+                    >
+                         <HiOutlineCalendar className="w-4 h-4" />
+                         <span>Calendar Events ({events.length})</span>
                     </button>
                     <button
                          onClick={() => setActiveTab("about")}
@@ -662,6 +826,75 @@ export default function LmsManager() {
                                              })}
                                         </div>
                                    )}
+                              </div>
+                         )}
+                    </div>
+               ) : activeTab === "events" ? (
+                    <div className="bg-white rounded-2xl border border-gray-200/80 p-6 space-y-4 shadow-xs">
+                         <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+                              <div>
+                                   <h2 className="text-lg font-bold text-gray-900">LMS Calendar Events</h2>
+                                   <p className="text-xs text-gray-500 mt-0.5">
+                                        Scheduled live calls, workshops, Q&amp;As, and deadlines displayed on the User &amp; Mobile LMS Calendar.
+                                   </p>
+                              </div>
+                              <button
+                                   onClick={openNewEventModal}
+                                   className="inline-flex items-center gap-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
+                              >
+                                   <HiOutlinePlus className="w-4 h-4" /> Schedule Event
+                              </button>
+                         </div>
+
+                         {events.length === 0 ? (
+                              <div className="rounded-xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500">
+                                   No calendar events scheduled yet. Click &ldquo;Schedule Event&rdquo; to add one.
+                              </div>
+                         ) : (
+                              <div className="space-y-3">
+                                   {events.map((ev) => (
+                                        <div
+                                             key={ev._id}
+                                             className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-gray-200 bg-gray-50/50"
+                                        >
+                                             <div className="min-w-0 space-y-1">
+                                                  <div className="flex flex-wrap items-center gap-2">
+                                                       <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                                            {ev.category}
+                                                       </span>
+                                                       <span className="text-xs text-gray-500">
+                                                            {new Date(ev.startTime).toLocaleString("en-IN", {
+                                                                 day: "numeric",
+                                                                 month: "short",
+                                                                 year: "numeric",
+                                                                 hour: "2-digit",
+                                                                 minute: "2-digit",
+                                                            })}
+                                                       </span>
+                                                  </div>
+                                                  <h3 className="text-sm font-bold text-gray-900">{ev.title}</h3>
+                                                  <p className="text-xs text-gray-500">
+                                                       Host: {ev.hostName || "Weekend UX Team"} • {ev.locationLabel || "Online"}
+                                                       {ev.meetingUrl ? ` • ${ev.meetingUrl}` : ""}
+                                                  </p>
+                                             </div>
+
+                                             <div className="flex items-center gap-2 shrink-0">
+                                                  <button
+                                                       onClick={() => openEditEventModal(ev)}
+                                                       className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 cursor-pointer"
+                                                  >
+                                                       <HiOutlinePencil className="w-3.5 h-3.5" /> Edit
+                                                  </button>
+                                                  <button
+                                                       onClick={() => handleDeleteEvent(ev._id)}
+                                                       className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 cursor-pointer"
+                                                  >
+                                                       <HiOutlineTrash className="w-3.5 h-3.5" /> Delete
+                                                  </button>
+                                             </div>
+                                        </div>
+                                   ))}
                               </div>
                          )}
                     </div>
@@ -1085,6 +1318,142 @@ export default function LmsManager() {
                                              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
                                         >
                                              {saving ? "Saving..." : editingLessonId ? "Update Lesson" : "Save Lesson"}
+                                        </button>
+                                   </div>
+                              </form>
+                         </div>
+                    </div>
+               )}
+
+               {/* Calendar Event Create/Edit Modal */}
+               {showEventModal && (
+                    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+                         <div className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+                              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                                   <h2 className="text-lg font-bold text-gray-900">
+                                        {editingEventId ? "Edit Calendar Event" : "Schedule Calendar Event"}
+                                   </h2>
+                                   <button onClick={() => setShowEventModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 cursor-pointer">
+                                        <HiOutlineX className="w-5 h-5" />
+                                   </button>
+                              </div>
+
+                              <form onSubmit={handleSaveEvent} className="space-y-4">
+                                   <div>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1">Event Title *</label>
+                                        <input
+                                             value={eventTitle}
+                                             onChange={(e) => setEventTitle(e.target.value)}
+                                             placeholder="e.g. Live Portfolio Critique & Q&A"
+                                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-orange-500"
+                                             required
+                                        />
+                                   </div>
+
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                             <label className="block text-xs font-bold text-gray-700 mb-1">Category</label>
+                                             <select
+                                                  value={eventCategory}
+                                                  onChange={(e) => setEventCategory(e.target.value)}
+                                                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-orange-500"
+                                             >
+                                                  {LMS_EVENT_CATEGORIES.map((cat) => (
+                                                       <option key={cat} value={cat}>{cat}</option>
+                                                  ))}
+                                             </select>
+                                        </div>
+                                        <div>
+                                             <label className="block text-xs font-bold text-gray-700 mb-1">Host Name</label>
+                                             <input
+                                                  value={eventHostName}
+                                                  onChange={(e) => setEventHostName(e.target.value)}
+                                                  placeholder="Weekend UX Team"
+                                                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-orange-500"
+                                             />
+                                        </div>
+                                   </div>
+
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                             <label className="block text-xs font-bold text-gray-700 mb-1">Start Date &amp; Time *</label>
+                                             <input
+                                                  type="datetime-local"
+                                                  value={eventStartTime}
+                                                  onChange={(e) => setEventStartTime(e.target.value)}
+                                                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                                                  required
+                                             />
+                                        </div>
+                                        <div>
+                                             <label className="block text-xs font-bold text-gray-700 mb-1">End Date &amp; Time *</label>
+                                             <input
+                                                  type="datetime-local"
+                                                  value={eventEndTime}
+                                                  onChange={(e) => setEventEndTime(e.target.value)}
+                                                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                                                  required
+                                             />
+                                        </div>
+                                   </div>
+
+                                   <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                                        <input
+                                             type="checkbox"
+                                             checked={eventAllDay}
+                                             onChange={(e) => setEventAllDay(e.target.checked)}
+                                             className="accent-orange-600"
+                                        />
+                                        <span>All-day event</span>
+                                   </label>
+
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                             <label className="block text-xs font-bold text-gray-700 mb-1">Location / Platform</label>
+                                             <input
+                                                  value={eventLocation}
+                                                  onChange={(e) => setEventLocation(e.target.value)}
+                                                  placeholder="Online (Zoom)"
+                                                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+                                             />
+                                        </div>
+                                        <div>
+                                             <label className="block text-xs font-bold text-gray-700 mb-1">Meeting URL (Optional)</label>
+                                             <input
+                                                  type="url"
+                                                  value={eventMeetingUrl}
+                                                  onChange={(e) => setEventMeetingUrl(e.target.value)}
+                                                  placeholder="https://zoom.us/j/..."
+                                                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+                                             />
+                                        </div>
+                                   </div>
+
+                                   <div>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1">Description</label>
+                                        <textarea
+                                             rows={3}
+                                             value={eventDescription}
+                                             onChange={(e) => setEventDescription(e.target.value)}
+                                             placeholder="Session details or agenda..."
+                                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+                                        />
+                                   </div>
+
+                                   <div className="flex justify-end gap-2.5 pt-3 border-t border-gray-100">
+                                        <button
+                                             type="button"
+                                             onClick={() => setShowEventModal(false)}
+                                             className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 cursor-pointer"
+                                        >
+                                             Cancel
+                                        </button>
+                                        <button
+                                             type="submit"
+                                             disabled={saving}
+                                             className="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+                                        >
+                                             {saving ? "Saving..." : editingEventId ? "Update Event" : "Publish Event"}
                                         </button>
                                    </div>
                               </form>
